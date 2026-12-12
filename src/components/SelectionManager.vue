@@ -6,8 +6,11 @@ import { t } from '../l10n.ts'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
 import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useLiveRefresh } from '../composables/useLiveRefresh.ts'
+import { useMediaNames } from '../composables/useMediaNames.ts'
+import OwnerPhotoViewer from './OwnerPhotoViewer.vue'
+import type { ViewerPhoto } from './OwnerPhotoViewer.vue'
 
 import { deleteOwnerSelection, exportOwnerSelectionXmp, fetchOwnerSelectionExportPreview, fetchOwnerSelections, ownerPreviewUrl, ownerSelectionExportUrl, updateOwnerSelection } from '../services/galleryApi.ts'
 import type { OwnerSelection } from '../types.ts'
@@ -128,6 +131,19 @@ async function setStatus(selection: OwnerSelection, status: OwnerSelection['stat
 
 function thumbnailUrl(fileId: number): string {
 	return ownerPreviewUrl(props.galleryId, fileId, 160, 160)
+}
+
+// Thumbnails carry their file names and open the selection photo by photo in the Studio viewer.
+const mediaNames = useMediaNames(() => props.galleryId)
+const viewerPhotos = ref<ViewerPhoto[]>([])
+const viewerIndex = ref<number | null>(null)
+const photoName = (fileId: number, position: number) => mediaNames.names.value[fileId] ?? t('proofing_gallery', 'Photo {number}', { number: position + 1 })
+watch(items, list => { void mediaNames.load(list.flatMap(item => item.fileIds.slice(0, THUMBNAILS))) })
+async function openPhoto(selection: OwnerSelection, position: number) {
+	const ids = selection.fileIds.slice(0, 240)
+	await mediaNames.load(ids)
+	viewerPhotos.value = ids.map((id, index) => ({ id, name: photoName(id, index) }))
+	viewerIndex.value = position
 }
 
 async function remove(selection: OwnerSelection) {
@@ -323,11 +339,15 @@ function selectionTitle(selection: { name: string; author: string }) {
 					class="selection-card__thumbs"
 					role="group"
 					:aria-label="t('proofing_gallery', 'Selected photos')">
-					<img v-for="fileId in selection.fileIds.slice(0, THUMBNAILS)"
+					<button v-for="(fileId, position) in selection.fileIds.slice(0, THUMBNAILS)"
 						:key="fileId"
-						:src="thumbnailUrl(fileId)"
-						alt=""
-						loading="lazy">
+						type="button"
+						class="selection-card__thumb"
+						:title="photoName(fileId, position)"
+						:aria-label="t('proofing_gallery', 'Open {name}', { name: photoName(fileId, position) })"
+						@click="openPhoto(selection, position)">
+						<img :src="thumbnailUrl(fileId)" alt="" loading="lazy">
+					</button>
 					<span v-if="selection.fileIds.length > THUMBNAILS">+{{ selection.fileIds.length - THUMBNAILS }}</span>
 				</div>
 				<p v-if="selection.message" class="selection-manager__message">
@@ -362,6 +382,7 @@ function selectionTitle(selection: { name: string; author: string }) {
 				{{ t('proofing_gallery', 'Load more') }}
 			</NcButton>
 		</footer>
+		<OwnerPhotoViewer v-model:index="viewerIndex" :gallery-id="galleryId" :photos="viewerPhotos" />
 	</section>
 </template>
 
@@ -410,9 +431,15 @@ li[data-status="submitted"] .selection-card__status { background: var(--studio-a
 
 .selection-card__thumbs { display: flex; gap: 6px; margin-block-start: 12px; overflow-x: auto; }
 
-.selection-card__thumbs img, .selection-card__thumbs span { flex: none; width: 72px; height: 72px; border-radius: 6px; background: var(--studio-surface-raised, var(--color-background-dark)); object-fit: cover; }
+.selection-card__thumbs img, .selection-card__thumbs > span { flex: none; width: 72px; height: 72px; border-radius: 6px; background: var(--studio-surface-raised, var(--color-background-dark)); object-fit: cover; }
 
-.selection-card__thumbs span { display: grid; place-items: center; color: var(--color-text-maxcontrast); font-weight: 700; }
+.selection-card__thumb { flex: none; display: block; width: 72px; height: 72px; min-height: 0; margin: 0; padding: 0; border: 0; border-radius: 6px; background: none; cursor: zoom-in; }
+
+.selection-card__thumb:hover img { filter: brightness(1.06); }
+
+.selection-card__thumb:focus-visible { outline: 2px solid var(--studio-accent); outline-offset: 2px; }
+
+.selection-card__thumbs > span { display: grid; place-items: center; color: var(--color-text-maxcontrast); font-weight: 700; }
 
 .selection-card__danger { color: var(--color-error-text, var(--color-error)) !important; }
 

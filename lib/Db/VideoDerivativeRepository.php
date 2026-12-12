@@ -26,7 +26,16 @@ final class VideoDerivativeRepository {
 	}
 
 	public function enqueue(string $ownerUid, int $fileId, string $etag, int $now, string $profile = 'web-h264'): bool {
-		$row = $this->find($ownerUid, $fileId, $profile);
+		return $this->enqueueFrom($this->find($ownerUid, $fileId, $profile), $ownerUid, $fileId, $etag, $now, $profile);
+	}
+
+	/**
+	 * Queues the derivative using a row the caller already read, so a page of video tiles costs one
+	 * lookup per video instead of three. A queued row is always left in the pending state.
+	 *
+	 * @param array<string, mixed>|null $row
+	 */
+	public function enqueueFrom(?array $row, string $ownerUid, int $fileId, string $etag, int $now, string $profile = 'web-h264'): bool {
 		if ($row === null) {
 			$qb = $this->db->getQueryBuilder();
 			try {

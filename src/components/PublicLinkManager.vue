@@ -10,7 +10,7 @@ import { pickGalleryFolder } from '../services/galleryFolderPicker.ts'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcModal from '@nextcloud/vue/components/NcModal'
 import PublicLinkRow from './PublicLinkRow.vue'
-import QRCode from 'qrcode'
+import ClientLinkQrDialog from './ClientLinkQrDialog.vue'
 import { computed, onMounted, ref, watch } from 'vue'
 import FeedbackPermissionFields from './FeedbackPermissionFields.vue'
 import PublicLinkAccessFields from './PublicLinkAccessFields.vue'
@@ -39,7 +39,6 @@ const loadFailed = ref(false)
 const saving = ref(false)
 const editingId = ref<number | null | 'new'>(null)
 const qrUrl = ref('')
-const qrData = ref('')
 
 /**
  * Revoked links and expired secondary links fold away; repairable and primary links stay in view.
@@ -215,9 +214,8 @@ async function loadMoreAudit() {
 	} catch { showError(t('proofing_gallery', 'Access audit could not be loaded.')) } finally { auditLoadingMore.value = false }
 }
 
-async function showQr(link: GalleryPublicLink) {
+function showQr(link: GalleryPublicLink) {
 	qrUrl.value = link.url
-	qrData.value = await QRCode.toDataURL(link.url, { width: 360, margin: 2 })
 }
 
 async function copy(link: GalleryPublicLink) {
@@ -432,13 +430,10 @@ onMounted(load)
 			</form>
 		</NcModal>
 
-		<div v-if="qrData" class="link-qr">
-			<img :src="qrData" :alt="t('proofing_gallery', 'QR code for the selected client link')"><div>
-				<strong>{{ t('proofing_gallery', 'Ready to scan') }}</strong><a :href="qrUrl" target="_blank">{{ qrUrl }}</a><NcButton variant="tertiary" @click="qrData = ''">
-					{{ t('proofing_gallery', 'Close') }}
-				</NcButton>
-			</div>
-		</div>
+		<ClientLinkQrDialog :url="qrUrl || null"
+			:title="gallery.title"
+			:basename="gallery.slug"
+			@close="qrUrl = ''" />
 		<details class="link-audit studio-disclosure">
 			<summary>{{ t('proofing_gallery', 'Access audit') }} <span>{{ n('proofing_gallery', '{count} entry', '{count} entries', auditTotal, { count: auditTotal }) }}</span></summary><p class="link-audit__note">
 				{{ t('proofing_gallery', 'Passwords and link tokens are never written to the audit log.') }}
@@ -523,14 +518,6 @@ onMounted(load)
 
 .link-editor__actions { position: sticky; bottom: 0; display: flex; gap: 8px; margin: 0 -28px; padding: 14px 28px; border-top: 1px solid var(--color-border); background: var(--color-main-background); }
 
-.link-qr { display: flex; gap: 18px; padding: 18px; background: var(--studio-code); color: var(--studio-code-ink); }
-
-.link-qr img { width: 144px; height: 144px; }
-
-.link-qr div { display: grid; align-content: center; gap: 8px; min-width: 0; }
-
-.link-qr a { overflow: hidden; color: var(--studio-code-ink); text-overflow: ellipsis; }
-
 .link-audit { padding: 14px; border: 1px solid var(--color-border); border-radius: 12px; }
 
 .link-audit summary { cursor: pointer; font-weight: 650; }
@@ -543,5 +530,5 @@ onMounted(load)
 
 .link-audit li { display: grid; grid-template-columns: 100px 1fr auto; gap: 10px; font-size: 12px; }
 
-@media (max-width: 640px) { .link-manager > header { align-items: stretch; flex-direction: column; }.link-editor__grid { grid-template-columns: 1fr; }.link-qr { flex-direction: column; }.link-audit li { grid-template-columns: 80px 1fr; }.link-audit li small { grid-column: 1 / -1; } }
+@media (max-width: 640px) { .link-manager > header { align-items: stretch; flex-direction: column; }.link-editor__grid { grid-template-columns: 1fr; }.link-audit li { grid-template-columns: 80px 1fr; }.link-audit li small { grid-column: 1 / -1; } }
 </style>

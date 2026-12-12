@@ -211,6 +211,13 @@ SQL queries and an uncached one 6,212. Configure Redis (or another distributed
 backend) for `memcache.distributed` and `memcache.locking`; APCu alone is local
 to one worker and does not share the order cache.
 
+Memcached works as the distributed backend with one limit: it refuses items
+over 1 MB by default, without an error. The app stores each folder order
+compressed (about 430 KB for 25,000 files) and skips caching an order that is
+still too large, so a very large single folder is then listed on every request.
+Use Redis for galleries with more than about 25,000 files in one folder, or
+raise Memcached's item size (`-I`).
+
 Every preview, thumbnail, and download of a public gallery is a separate HTTP
 request, so the web server's access log grows with each guest who scrolls. An
 event with a few hundred guests can write several hundred thousand lines a day.

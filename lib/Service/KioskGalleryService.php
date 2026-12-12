@@ -42,7 +42,7 @@ final class KioskGalleryService {
 		$preferences = $this->preferences->get($ownerUid);
 		return [
 			'schemaVersion' => 1, 'defaults' => [
-				'parentFolder' => $preferences['parentFolder'], 'designPresetId' => $preferences['designPresetId'],
+				'parentFolder' => $this->folders->readableParentFolder($ownerUid, $preferences['parentFolder']), 'designPresetId' => $preferences['designPresetId'],
 			],
 			'capabilities' => $this->capabilities->effective(null, $ownerUid),
 			'sharingPolicy' => $this->coreSharing->status(),
@@ -83,7 +83,7 @@ final class KioskGalleryService {
 	/** @return array<string, mixed> */
 	private function configuration(string $ownerUid, string $title, ?int $parentFolderId, ?int $designPresetId, string $password, string $expiresAt): array {
 		$preferences = $this->preferences->get($ownerUid);
-		$parentFolderId ??= (int)($preferences['parentFolder']['id'] ?? 0);
+		$parentFolderId ??= (int)($this->folders->readableParentFolder($ownerUid, $preferences['parentFolder'])['id'] ?? 0);
 		if ($parentFolderId < 1) throw new \InvalidArgumentException('Choose a default parent folder or supply parentFolderId');
 		$parent = $this->folders->resolveFolder($ownerUid, $parentFolderId);
 		if (!$parent->isUpdateable()) throw new \InvalidArgumentException('The parent folder is not writable');

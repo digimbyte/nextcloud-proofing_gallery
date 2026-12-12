@@ -13,6 +13,7 @@ use OCA\ProofingGallery\Domain\PublicPagePagination;
 use OCP\Files\File;
 use OCP\Files\Folder;
 use OCP\Files\Node;
+use OCP\ICache;
 use OCP\ICacheFactory;
 
 final class FolderPublicPageReader {
@@ -21,9 +22,13 @@ final class FolderPublicPageReader {
 
 	private const ORDER_TTL = 300;
 	private readonly CompressedListCache $orders;
+	private readonly ?ICache $folderMedia;
+	/** @var array<string, bool> */
+	private array $probed = [];
 
 	public function __construct(private MediaIndexService $mediaIndex, private MediaMetadataService $metadata, private MediaTypePolicy $mediaTypes, private PolicyService $policies, private PublicMediaVisibility $visibility, ICacheFactory $cacheFactory) {
 		$this->orders = new CompressedListCache($cacheFactory->createDistributed('proofing_gallery_order'));
+		$this->folderMedia = $cacheFactory->isAvailable() ? $cacheFactory->createDistributed('proofing_gallery_folder_media') : null;
 	}
 
 	public function read(PublicShareContext $context, PublicGalleryQuery $query): PublicGalleryPage {
@@ -206,8 +211,25 @@ final class FolderPublicPageReader {
 		return array_values(array_filter($entries, function (array $entry) use ($context, $active, $allowed, $nodeFor): bool {
 			if (!$entry['folder']) return !$active || isset($allowed[$entry['id']]);
 			$node = $nodeFor($entry);
-			return !$node instanceof Folder || $this->hasVisibleMedia($context, $node, self::FOLDER_PROBE_DEPTH);
+			return !$node instanceof Folder || $this->folderHasVisibleMedia($context, $node);
 		}));
+	}
+
+	/**
+	 * Whether a folder tile leads to media, remembered for the request and, without a culling boundary,
+	 * across requests: a folder etag changes whenever anything below it changes, so the answer stays
+	 * valid as long as the etag does. With a rating or rejection boundary culling decides as well,
+	 * which does not touch the etag, so that answer is only reused within the request.
+	 */
+	private function folderHasVisibleMedia(PublicShareContext $context, Folder $folder): bool {
+		$active = PublicMediaVisibility::active($context);
+		$key = implode(':', [$folder->getId(), $folder->getEtag(), self::FOLDER_PROBE_DEPTH, $active ? 'culled-' . PublicMediaVisibility::minimumRating($context) . '-' . (int)PublicMediaVisibility::excludesRejected($context) : 'all']);
+		if (isset($this->probed[$key])) return $this->probed[$key];
+		$shared = $active ? null : $this->folderMedia?->get($key);
+		if ($shared === '1' || $shared === '0') return $this->probed[$key] = $shared === '1';
+		$visible = $this->hasVisibleMedia($context, $folder, self::FOLDER_PROBE_DEPTH);
+		if (!$active) $this->folderMedia?->set($key, $visible ? '1' : '0', self::ORDER_TTL);
+		return $this->probed[$key] = $visible;
 	}
 
 	/** Stops at the first visible file; below the depth limit a folder is assumed to have media rather than hidden. */

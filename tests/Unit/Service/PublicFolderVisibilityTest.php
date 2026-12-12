@@ -16,11 +16,14 @@ use OCA\ProofingGallery\Service\MediaTypePolicy;
 use OCA\ProofingGallery\Service\PublicMediaVisibility;
 use OCP\Files\File;
 use OCP\Files\Folder;
+use OCP\ICache;
 use OCP\Share\IShare;
 use PHPUnit\Framework\TestCase;
 
 /** A public folder tile appears only when it leads to at least one photo the client may see. */
 final class PublicFolderVisibilityTest extends TestCase {
+	private int $nextFolderId = 100;
+
 	public function testFolderWithOnlyHiddenPhotosIsLeftOut(): void {
 		$reader = $this->reader([10 => 1, 20 => 4]);
 		$context = $this->context(3);
@@ -49,6 +52,24 @@ final class PublicFolderVisibilityTest extends TestCase {
 		self::assertSame(['Photos', 'loose.jpg'], array_column($visible, 'name'));
 	}
 
+	public function testUnchangedFolderIsNotListedAgainOnTheNextRequest(): void {
+		$store = [];
+		$cache = $this->createMock(ICache::class);
+		$cache->method('get')->willReturnCallback(static function (string $key) use (&$store): mixed { return $store[$key] ?? null; });
+		$cache->method('set')->willReturnCallback(static function (string $key, mixed $value) use (&$store): bool { $store[$key] = $value; return true; });
+		$photos = $this->createMock(Folder::class);
+		$photos->expects(self::once())->method('getDirectoryListing')->willReturn([$this->photo(40)]);
+		$photos->method('isReadable')->willReturn(true);
+		$photos->method('getId')->willReturn(7);
+		$photos->method('getEtag')->willReturn('etag-7');
+		$entries = [['id' => 7, 'name' => 'Photos', 'folder' => true, 'group' => 'folder']];
+
+		foreach ([1, 2] as $request) {
+			$visible = $this->visible($this->reader([], $cache), $this->context(0), $entries, [7 => $photos]);
+			self::assertSame(['Photos'], array_column($visible, 'name'), "request $request");
+		}
+	}
+
 	/**
 	 * @param list<array{id: int, name: string, folder: bool, group: string}> $entries
 	 * @param array<int, Folder> $nodes
@@ -61,7 +82,7 @@ final class PublicFolderVisibilityTest extends TestCase {
 	}
 
 	/** @param array<int, int> $ratings owner rating by file id */
-	private function reader(array $ratings): FolderPublicPageReader {
+	private function reader(array $ratings, ?ICache $cache = null): FolderPublicPageReader {
 		$culls = $this->createMock(OwnerCullReader::class);
 		$culls->method('findMany')->willReturnCallback(static function (string $owner, array $fileIds) use ($ratings): array {
 			$rows = [];
@@ -79,6 +100,7 @@ final class PublicFolderVisibilityTest extends TestCase {
 		$reader = $class->newInstanceWithoutConstructor();
 		$class->getProperty('mediaTypes')->setValue($reader, new MediaTypePolicy());
 		$class->getProperty('visibility')->setValue($reader, new PublicMediaVisibility($culls));
+		$class->getProperty('folderMedia')->setValue($reader, $cache);
 		return $reader;
 	}
 
@@ -98,6 +120,9 @@ final class PublicFolderVisibilityTest extends TestCase {
 		$folder->method('getDirectoryListing')->willReturn($children);
 		$folder->method('isReadable')->willReturn(true);
 		$folder->method('getName')->willReturn('folder');
+		$id = $this->nextFolderId++;
+		$folder->method('getId')->willReturn($id);
+		$folder->method('getEtag')->willReturn('etag-' . $id);
 		return $folder;
 	}
 

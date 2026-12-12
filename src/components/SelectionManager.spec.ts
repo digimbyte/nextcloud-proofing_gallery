@@ -6,8 +6,10 @@ const api = vi.hoisted(() => ({
 	fetchOwnerSelections: vi.fn(),
 	deleteOwnerSelection: vi.fn(), exportOwnerSelectionXmp: vi.fn(), fetchOwnerSelectionExportPreview: vi.fn(),
 	ownerPreviewUrl: vi.fn(() => ''), ownerSelectionExportUrl: vi.fn(() => ''), updateOwnerSelection: vi.fn(),
+	fetchStoryMedia: vi.fn(async () => ({ items: [], missingIds: [] })),
 }))
 vi.mock('../services/galleryApi.ts', () => api)
+vi.mock('./OwnerPhotoViewer.vue', () => ({ default: { template: '<span />' } }))
 vi.mock('../services/confirmAction.ts', () => ({ confirmAction: vi.fn() }))
 vi.mock('@nextcloud/dialogs', () => ({ showError: vi.fn(), showSuccess: vi.fn() }))
 vi.mock('@nextcloud/l10n', () => ({

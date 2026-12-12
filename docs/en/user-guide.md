@@ -148,6 +148,10 @@ The gallery workspace separates the common tasks:
   the client work waiting for you, source and media summary, and the activity
   feed. Activity is grouped by visit: each guest's actions within half an hour
   form one block, and repeated actions show as one line with their files.
+  **QR code** next to the client link shows it ready to scan, with copy and
+  PNG/SVG download; the gallery list offers the same as **Show QR code** in a
+  gallery's menu (for the main client link). Right after publishing, the card
+  shows how far sharp previews for guests are prepared.
 - **Photos** manages folder content, uploads, metadata, and collections.
   Click a photo to see it large and step through the folder with the arrow
   keys. When rejected photos stay hidden for clients, a photo's ⋯ menu offers

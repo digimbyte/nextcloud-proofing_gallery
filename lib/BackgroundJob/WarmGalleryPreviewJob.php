@@ -6,6 +6,7 @@ namespace OCA\ProofingGallery\BackgroundJob;
 
 use OCA\ProofingGallery\Db\GalleryMapper;
 use OCA\ProofingGallery\Domain\GalleryStatus;
+use OCA\ProofingGallery\Service\PreviewWarmProgress;
 use OCA\ProofingGallery\Service\PreviewWarmService;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Utility\ITimeFactory;
@@ -27,6 +28,7 @@ final class WarmGalleryPreviewJob extends QueuedJob {
 		private PreviewWarmService $previews,
 		private IJobList $jobs,
 		private LoggerInterface $logger,
+		private PreviewWarmProgress $progress,
 	) {
 		parent::__construct($time);
 	}
@@ -44,7 +46,17 @@ final class WarmGalleryPreviewJob extends QueuedJob {
 			return;
 		}
 		// A gallery taken offline needs no derivatives; publishing it again queues a new run.
-		if ($gallery->getStatus() !== GalleryStatus::Published->value || $gallery->getArchivedAt() !== null) return;
+		if ($gallery->getStatus() !== GalleryStatus::Published->value || $gallery->getArchivedAt() !== null) {
+			$this->progress->finish($galleryId);
+			return;
+		}
+		$total = $phase === 'grid' && $offset === 0 ? null : $this->progress->total($galleryId);
+		try {
+			$total ??= $this->previews->mediaTotal($gallery);
+			$this->progress->record($galleryId, $phase, $offset, $total);
+		} catch (\Throwable) {
+			$total = 0;
+		}
 		if ($phase === 'grid' && $offset === 0) {
 			try {
 				$this->previews->warm($gallery);
@@ -59,10 +71,16 @@ final class WarmGalleryPreviewJob extends QueuedJob {
 				'galleryId' => $galleryId,
 				'exception' => $exception,
 			]);
+			$this->progress->finish($galleryId);
 			return;
 		}
 		$next = self::continuation($galleryId, $phase, $result['next']);
-		if ($next !== null) $this->jobs->add(self::class, $next);
+		if ($next === null) {
+			$this->progress->finish($galleryId);
+			return;
+		}
+		if ($total > 0) $this->progress->record($galleryId, $next['phase'], $next['offset'], $total);
+		$this->jobs->add(self::class, $next);
 	}
 
 	/** @return ?array{galleryId: int, phase: string, offset: int} */

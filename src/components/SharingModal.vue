@@ -10,7 +10,7 @@ import { confirmAction } from '../services/confirmAction.ts'
 import { generateUrl } from '@nextcloud/router'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcDialog from '@nextcloud/vue/components/NcDialog'
-import QRCode from 'qrcode'
+import { downloadClientLinkQr, generateClientLinkQr } from '../services/qrCode.ts'
 import { computed, ref, watch } from 'vue'
 
 import {
@@ -77,14 +77,10 @@ watch(publicUrl, async url => {
 	qrSvg.value = ''
 	if (!url) return
 	try {
-		const options = { errorCorrectionLevel: 'M' as const, margin: 2, color: { dark: '#111111', light: '#ffffff' } }
-		const [dataUrl, svg] = await Promise.all([
-			QRCode.toDataURL(url, { ...options, width: 480 }),
-			QRCode.toString(url, { ...options, type: 'svg' }),
-		])
+		const qr = await generateClientLinkQr(url)
 		if (publicUrl.value === url) {
-			qrDataUrl.value = dataUrl
-			qrSvg.value = svg
+			qrDataUrl.value = qr.png
+			qrSvg.value = qr.svg
 		}
 	} catch {
 		showError(t('proofing_gallery', 'The QR code could not be generated.'))
@@ -214,13 +210,7 @@ async function copyLink() {
 }
 
 function downloadQr(kind: 'png' | 'svg') {
-	const content = kind === 'png' ? qrDataUrl.value : URL.createObjectURL(new Blob([qrSvg.value], { type: 'image/svg+xml' }))
-	if (!content) return
-	const link = document.createElement('a')
-	link.href = content
-	link.download = `${props.gallery.slug || 'gallery'}-qr.${kind}`
-	link.click()
-	if (kind === 'svg') URL.revokeObjectURL(content)
+	if (qrDataUrl.value) downloadClientLinkQr({ png: qrDataUrl.value, svg: qrSvg.value }, kind, props.gallery.slug)
 }
 
 async function sendInvite() {

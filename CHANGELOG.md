@@ -37,6 +37,18 @@ Upgrade note: this version raises the app version to 0.14.1 so instances on
   **Review rounds** and **Client selections** refresh on their own instead of
   through a refresh button; the overview and **Share** show the client link
   the same way.
+- Studio: the client link's QR code opens from the gallery list (**Show QR
+  code**) and from **Overview**, with copy and PNG/SVG download, in one dialog
+  shared with **Share**; after publishing, **Overview** shows how far sharp
+  previews for guests are prepared; thumbnails of a client selection show
+  their file names and open the photo.
+- Fixes: the photo booth setup and new galleries no longer offer a default
+  parent folder that was deleted; the public options sheet no longer throws a
+  console error after the window changes between phone and desktop width.
+- Performance: public folder tiles remember whether they lead to photos until
+  the folder changes, and a video tile reads its transcode state once instead
+  of three times. Operations notes explain Memcached's 1 MB item limit for very
+  large folders.
 - Public gallery: the **Display** menu is now **View and order**; empty
   selection circles are white rings and the count appears once, in the bottom
   bar; deleting your review data asks in the gallery's own dialog; a soft

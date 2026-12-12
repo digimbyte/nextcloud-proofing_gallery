@@ -45,6 +45,15 @@ final class FolderServiceTest extends TestCase {
 		));
 	}
 
+	public function testOffersASavedParentFolderOnlyWhileItIsReadable(): void {
+		$service = $this->service([]);
+
+		self::assertSame(['id' => 42, 'name' => 'Clients'], $service->readableParentFolder('owner', ['id' => 42, 'name' => 'Clients']));
+		self::assertNull($service->readableParentFolder('owner', ['id' => 124129, 'name' => 'Deleted']));
+		self::assertNull($service->readableParentFolder('owner', null));
+		self::assertNull($service->readableParentFolder('owner', ['id' => 0]));
+	}
+
 	public function testClampsPageSizeToTwoHundredItems(): void {
 		$nodes = [];
 		for ($index = 0; $index < 205; $index++) {
@@ -178,7 +187,7 @@ final class FolderServiceTest extends TestCase {
 		$current->method('get')->willReturnCallback(static fn (string $name): Node => $byName[$name]);
 
 		$userFolder = $this->createMock(Folder::class);
-		$userFolder->method('getById')->with(42)->willReturn([$current]);
+		$userFolder->method('getById')->willReturnCallback(static fn (int $id): array => $id === 42 ? [$current] : []);
 
 		$root = $this->createMock(IRootFolder::class);
 		$root->method('getUserFolder')->with('owner')->willReturn($userFolder);

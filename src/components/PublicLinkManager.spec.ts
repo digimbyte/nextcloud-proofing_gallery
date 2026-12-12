@@ -17,7 +17,7 @@ vi.mock('./FeedbackPermissionFields.vue', () => ({ default: { template: '<span /
 vi.mock('./PublicLinkAccessFields.vue', () => ({ default: { template: '<span />' } }))
 vi.mock('./PublicShareRecoveryForm.vue', () => ({ default: { template: '<span />' } }))
 vi.mock('./GalleryHelpTopic.vue', () => ({ default: { template: '<span />' } }))
-vi.mock('qrcode', () => ({ default: { toDataURL: vi.fn() } }))
+vi.mock('./ClientLinkQrDialog.vue', () => ({ default: { template: '<span />' } }))
 vi.mock('../services/galleryApi.ts', () => ({
 	fetchGallery: vi.fn(),
 	fetchPublicLinks: api.fetchPublicLinks,

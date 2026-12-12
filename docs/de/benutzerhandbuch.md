@@ -163,6 +163,10 @@ Der Arbeitsbereich ist nach Aufgaben gegliedert:
   Die Aktivität ist nach Besuchen gruppiert: Die Aktionen eines Gastes innerhalb
   einer halben Stunde bilden einen Block, wiederholte Aktionen eine Zeile mit
   ihren Dateien.
+  **QR-Code** neben dem Kundenlink zeigt ihn scanbar an, mit Kopieren und
+  Download als PNG/SVG; die Galerieliste bietet dasselbe als **QR-Code anzeigen** im
+  Menü einer Galerie (für den Haupt-Kundenlink). Direkt nach dem Veröffentlichen
+  zeigt die Karte, wie weit die scharfen Vorschauen für Gäste vorbereitet sind.
 - **Fotos** verwaltet Ordnerinhalt, Uploads, Metadaten und Sammlungen.
   Ein Klick auf ein Foto zeigt es groß; mit den Pfeiltasten blätterst du durch
   den Ordner. Bleiben aussortierte Fotos für Kunden verborgen, bietet das

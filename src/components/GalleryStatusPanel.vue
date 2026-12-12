@@ -4,7 +4,8 @@ import { t } from '../l10n.ts'
 import { generateUrl } from '@nextcloud/router'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import ClientLinkAddress from './ClientLinkAddress.vue'
-import { computed } from 'vue'
+import { usePreviewWarming } from '../composables/usePreviewWarming.ts'
+import { computed, defineAsyncComponent, ref } from 'vue'
 
 import { formatRelative } from '../domain/dateFormat.ts'
 import { attentionItems, galleryPhase } from '../domain/galleryPhase.ts'
@@ -12,6 +13,8 @@ import { galleryPhaseHint } from '../domain/galleryPhaseHint.ts'
 import type { GalleryWorkspace } from '../domain/gallerySettingsOptions.ts'
 import type { Gallery } from '../types.ts'
 
+// The QR code library loads only when a QR code is opened.
+const ClientLinkQrDialog = defineAsyncComponent(() => import('./ClientLinkQrDialog.vue'))
 const props = defineProps<{
 	gallery: Gallery
 }>()
@@ -27,6 +30,10 @@ const shareUrl = computed(() => props.gallery.status !== 'archived' && props.gal
 const lastActivity = computed(() => props.gallery.attention?.lastClientActivityAt
 	? formatRelative(props.gallery.attention.lastClientActivityAt)
 	: null)
+
+const qrOpen = ref(false)
+// After publishing, previews are prepared in the background; the card says how far that is.
+const { percent: warmingPercent } = usePreviewWarming(() => props.gallery.id, () => props.gallery.status === 'published')
 
 async function copyLink() {
 	if (!shareUrl.value) return
@@ -60,6 +67,10 @@ async function copyLink() {
 					</button>
 				</li>
 			</ul>
+			<div v-if="warmingPercent !== null" class="status-panel__warming" role="status">
+				<span>{{ t('proofing_gallery', 'Preparing sharp previews for guests: {percent} %', { percent: warmingPercent }) }}</span>
+				<progress max="100" :value="warmingPercent" aria-hidden="true" />
+			</div>
 			<small v-if="gallery.status === 'published' && lastActivity">
 				{{ t('proofing_gallery', 'Client active {time}', { time: lastActivity }) }}
 			</small>
@@ -92,7 +103,15 @@ async function copyLink() {
 						rel="noopener">
 						{{ t('proofing_gallery', 'Open as client') }}
 					</NcButton>
+					<NcButton variant="secondary" @click="qrOpen = true">
+						{{ t('proofing_gallery', 'QR code') }}
+					</NcButton>
 				</div>
+				<ClientLinkQrDialog v-if="qrOpen"
+					:url="shareUrl"
+					:title="gallery.title"
+					:basename="gallery.slug"
+					@close="qrOpen = false" />
 			</template>
 			<template v-else-if="gallery.deliveryMode === 'event'">
 				<p>{{ t('proofing_gallery', 'Each participant receives a personal link from Event delivery.') }}</p>
@@ -108,6 +127,10 @@ async function copyLink() {
 </template>
 
 <style scoped>
+.status-panel__warming { display: grid; gap: 6px; margin-block: 10px 4px; color: var(--studio-muted, var(--color-text-maxcontrast)); font-size: 13px; }
+
+.status-panel__warming progress { width: 100%; height: 6px; accent-color: var(--studio-accent); }
+
 .status-panel { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 12px; margin-bottom: 20px; }
 
 @media (max-width: 720px) { .status-panel { grid-template-columns: minmax(0, 1fr); } }

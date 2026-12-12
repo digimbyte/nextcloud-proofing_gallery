@@ -34,17 +34,18 @@ final class VideoTranscodeService {
 		if (!str_starts_with($file->getMimeType(), 'video/')) return ['state' => 'source', 'playable' => false];
 		$sourcePlayable = in_array($file->getMimeType(), ['video/mp4', 'video/webm'], true);
 		if (!$this->policies->videoSettings()['enabled']) return ['state' => 'disabled', 'playable' => $sourcePlayable];
+		// One read per video tile: the row decides whether anything needs queuing, and a queued row is pending.
 		$previous = $this->repository->find($ownerUid, (int)$file->getId());
-		$queued = $this->repository->enqueue($ownerUid, (int)$file->getId(), $file->getEtag(), $this->clock->getTime());
-		$row = $this->repository->find($ownerUid, (int)$file->getId());
-		if ($queued && $row !== null) {
+		$queued = $this->repository->enqueueFrom($previous, $ownerUid, (int)$file->getId(), $file->getEtag(), $this->clock->getTime());
+		if ($queued) {
 			if ($previous !== null && (string)$previous['source_etag'] !== $file->getEtag()) {
 				$this->deleteStored($previous['storage_key'] ?? null);
 				$this->deleteStored($previous['poster_key'] ?? null);
 			}
 			$this->queue($ownerUid, (int)$file->getId(), $file->getEtag());
 		}
-		return ['state' => (string)($row['status'] ?? 'pending'), 'playable' => $sourcePlayable || ($row['status'] ?? '') === 'ready'];
+		$status = $queued ? 'pending' : (string)($previous['status'] ?? 'pending');
+		return ['state' => $status, 'playable' => $sourcePlayable || $status === 'ready'];
 	}
 
 	public function derivative(string $ownerUid, File $source, bool $poster = false): ?ISimpleFile {

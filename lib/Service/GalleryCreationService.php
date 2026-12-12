@@ -187,8 +187,8 @@ final class GalleryCreationService {
 			$purpose = (string)($preferences['defaultPurpose'] ?? $this->policies->instanceSettings()['workflow']['defaultPurpose']);
 		}
 		ProjectCreationOptions::assertValid($purpose, $deliveryMode, $sourceMode);
-		if ($sourceMode === 'new' && $parentFolderId === null && is_array($preferences['parentFolder'])) {
-			$parentFolderId = (int)$preferences['parentFolder']['id'];
+		if ($sourceMode === 'new' && $parentFolderId === null) {
+			$parentFolderId = $this->folders->readableParentFolder($ownerUid, $preferences['parentFolder'])['id'] ?? null;
 		}
 		$createdFolder = null;
 		try {

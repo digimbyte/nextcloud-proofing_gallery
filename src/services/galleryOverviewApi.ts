@@ -45,3 +45,10 @@ export async function restoreGallery(id: number): Promise<Gallery> {
 	const { data } = await axios.post<Gallery>(`${galleriesUrl}/${id}/restore`)
 	return data
 }
+
+export type PreviewWarming = { state: 'idle' } | { state: 'running'; phase: 'grid' | 'lightbox'; done: number; total: number }
+
+export async function fetchPreviewWarming(id: number, signal?: AbortSignal): Promise<PreviewWarming> {
+	const { data } = await axios.get<PreviewWarming>(`${galleriesUrl}/${id}/preview-warming`, { params: { format: 'json' }, signal })
+	return data
+}

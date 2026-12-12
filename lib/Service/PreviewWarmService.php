@@ -86,6 +86,14 @@ final class PreviewWarmService {
 		}
 	}
 
+	/** How many entries the media phases walk, in the same order and counting as warmMedia. */
+	public function mediaTotal(Gallery $gallery): int {
+		if ($gallery->getSourceType() !== 'collection') return $this->mediaIndex->countGallery((int)$gallery->getId());
+		$total = 0;
+		foreach ($this->collections->availableFileStream($gallery) as $_) $total++;
+		return $total;
+	}
+
 	/**
 	 * One page of the gallery's media in display order; entries that no longer resolve are null,
 	 * so offsets stay stable.

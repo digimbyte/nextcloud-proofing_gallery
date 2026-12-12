@@ -22,6 +22,7 @@ use OCP\AppFramework\Http\DataResponse;
 use OCP\IRequest;
 use OCP\IUserSession;
 use OCA\ProofingGallery\Service\GalleryReadinessService;
+use OCA\ProofingGallery\Service\PreviewWarmProgress;
 
 final class GalleryController extends Controller {
 	public function __construct(
@@ -29,8 +30,22 @@ final class GalleryController extends Controller {
 		private GalleryService $galleries,
 		private GalleryReadinessService $readiness,
 		private IUserSession $userSession,
+		private PreviewWarmProgress $warming,
 	) {
 		parent::__construct(Application::APP_ID, $request);
+	}
+
+	#[NoAdminRequired]
+	#[ApiRoute(verb: 'GET', url: '/api/v1/galleries/{id}/preview-warming')]
+	public function previewWarming(int $id): DataResponse {
+		try {
+			$this->galleries->view($this->userId(), $id);
+			$response = new DataResponse($this->warming->present($id));
+			$response->addHeader('Cache-Control', 'private, no-store');
+			return $response;
+		} catch (DoesNotExistException|AuthorizationException) {
+			return new DataResponse(['message' => 'Gallery not found'], Http::STATUS_NOT_FOUND);
+		}
 	}
 
 	#[NoAdminRequired]

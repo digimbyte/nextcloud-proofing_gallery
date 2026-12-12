@@ -39,8 +39,10 @@ final class PreferenceController extends Controller {
 	#[ApiRoute(verb: 'GET', url: '/api/v1/user/preferences')]
 	public function show(): DataResponse {
 		$userId = $this->userId();
+		$preferences = $this->preferences->get($userId);
+		$preferences['parentFolder'] = $this->folders->readableParentFolder($userId, $preferences['parentFolder']);
 		return new DataResponse([
-			'preferences' => $this->preferences->get($userId),
+			'preferences' => $preferences,
 			'effectiveCapabilities' => $this->capabilities->effective(userId: $userId),
 			'instanceMediaSort' => array_intersect_key($this->policies->galleryDefaults()['navigation'], array_flip(['sortBy', 'sortDirection'])),
 			'instanceDefaultPurpose' => $this->policies->instanceSettings()['workflow']['defaultPurpose'],

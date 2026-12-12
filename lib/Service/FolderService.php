@@ -37,6 +37,23 @@ final class FolderService {
 		throw new FolderAccessException('Folder was not found or is not readable');
 	}
 
+	/**
+	 * The saved default parent folder, only while it still exists and is readable, so clients never
+	 * offer a folder that was deleted or unshared since it was chosen.
+	 *
+	 * @return array{id: int, name: string}|null
+	 */
+	public function readableParentFolder(string $userId, mixed $preference): ?array {
+		$folderId = is_array($preference) ? (int)($preference['id'] ?? 0) : 0;
+		if ($folderId < 1) return null;
+		try {
+			$folder = $this->resolveFolder($userId, $folderId);
+		} catch (FolderAccessException) {
+			return null;
+		}
+		return ['id' => $folderId, 'name' => (string)($preference['name'] ?? '') !== '' ? (string)$preference['name'] : $folder->getName()];
+	}
+
 	public function createProjectFolder(string $userId, int $parentFolderId, string $name): Folder {
 		$parent = $this->resolveFolder($userId, $parentFolderId);
 		$name = $this->safeName($name);

@@ -112,6 +112,8 @@ const gallerySummaryText = computed(() => props.gallerySummary
 	? t('proofing_gallery', '{photos} · {size} · original files', { photos: n('proofing_gallery', '%n file', '%n files', props.gallerySummary.fileCount), size: formatFileSize(props.gallerySummary.totalBytes) })
 	: t('proofing_gallery', 'Original files, saved as one file'))
 // Desktop opens a centred dialog: the breakpoint props stay unset, because Vue would pass null and Ionic sorts them.
+// Ionic reads breakpoints only when the modal is created; dropping them from a live sheet leaves it with
+// null breakpoints. The modal is therefore recreated when the viewport switches between sheet and dialog.
 const sheetBreakpoints = computed(() => props.mobile ? { initialBreakpoint: sheetPanel.value === 'selection' ? 1 : 0.72, breakpoints: [0, 0.42, 0.72, 1] } : {})
 const jumpPage = ref(props.page)
 const pageNumbers = computed(() => {
@@ -185,7 +187,7 @@ function dismissMenu() {
 		:buttons="menuButtons"
 		@dismiss="dismissMenu" />
 	<IonModal v-if="!hideChrome && panel !== 'menu'"
-		:key="sheetPanel ?? 'none'"
+		:key="`${sheetPanel ?? 'none'}-${mobile ? 'sheet' : 'dialog'}`"
 		:is-open="panel !== null"
 		class="gallery-sheet proofing-public-overlay"
 		:aria-label="sheetTitle"

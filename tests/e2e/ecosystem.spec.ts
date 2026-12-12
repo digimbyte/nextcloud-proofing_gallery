@@ -139,10 +139,21 @@ test('Files exposes the customer-gallery sidebar without mobile overflow', async
 	await page.goto(`${baseURL}/apps/files/files/${fixture.folderId}?opendetails=true`)
 	await page.getByRole('textbox', { name: /Account name/ }).fill('admin')
 	await page.getByRole('textbox', { name: 'Password' }).fill('admin')
+	// A missing tab once came from the integration script being rebuilt during the run (pg-rya2);
+	// checking the script first names that cause instead of a bare timeout on the tab.
+	const integrationScript = page.waitForResponse(response => response.url().includes('proofing_gallery-files-modern'))
+	const scriptErrors: string[] = []
+	page.on('pageerror', error => scriptErrors.push(error.message))
 	await page.getByRole('button', { name: 'Log in', exact: true }).click()
+	const script = await integrationScript
+	expect(script.status(), `integration script ${script.url()}`).toBe(200)
 	const customerGalleriesTab = page.getByRole('tab', { name: 'Client galleries' })
 	// Files mounts app sidebar tabs after the initial details pane render.
-	await expect(customerGalleriesTab).toBeVisible({ timeout: 20_000 })
+	try {
+		await expect(customerGalleriesTab).toBeVisible({ timeout: 20_000 })
+	} catch (error) {
+		throw new Error(`${(error as Error).message}\nPage errors while the tab was missing: ${JSON.stringify(scriptErrors)}`, { cause: error })
+	}
 	await customerGalleriesTab.click()
 	await expect(page.getByRole('link', { name: /E2E Gallery/ }).first()).toBeVisible()
 	await expect(page.locator('script[src*="proofing_gallery-files-modern"]')).toHaveCount(1)

@@ -1062,7 +1062,7 @@ test('large mobile masonry stays reachable and responds to a touch swipe', async
 	await desktopPage.getByRole('button', { name: 'Previous' }).click()
 	const desktopViewer = desktopPage.getByRole('dialog', { name: firstName })
 	await expect(desktopViewer).toBeVisible()
-	await desktopViewer.locator('.pswp__item[aria-hidden="false"] img.proofing-zoom-image').evaluate(image => (image as HTMLImageElement).decode())
+	await decodeImages(desktopViewer.locator('.pswp__item[aria-hidden="false"] img.proofing-zoom-image'))
 	// The controls hide after 2.2 s; a slow decode can outlast that. Moving the mouse brings them back.
 	await desktopPage.mouse.move(400, 300)
 	await desktopPage.mouse.move(700, 450, { steps: 4 })

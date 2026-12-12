@@ -58,6 +58,15 @@ body.proofing-gallery-public-page[data-proofing-public-theme='dark'] {
 	--proofing-overlay-field-border: rgb(255 255 255 / 24%);
 }
 
+/*
+ * An overlay Ionic never finished rendering has neither its classes nor overlay-hidden, yet its host can
+ * cover the page: CI caught an empty options sheet swallowing every click after a viewport switch.
+ * Presenting always waits for that first render, so hiding unrendered overlays never hides a real one.
+ */
+body.proofing-gallery-public-page :is(ion-modal, ion-popover, ion-action-sheet, ion-alert, ion-loading, ion-toast).proofing-public-overlay:not(.hydrated) {
+	display: none !important;
+}
+
 body.proofing-gallery-public-page .proofing-public-overlay {
 	--background: var(--proofing-overlay-surface);
 	--color: var(--proofing-overlay-text);

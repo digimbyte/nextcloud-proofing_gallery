@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { dirname, extname, resolve, sep } from 'node:path'
+import { releaseHighlightProblem } from './lib/release-highlights.mjs'
 
 const root = resolve(import.meta.dirname, '..')
 const readmeRelative = 'README.md'
@@ -142,6 +143,13 @@ for (const language of appStoreLanguages) {
 	}
 }
 
+const appVersion = /<version>([^<]+)<\/version>/.exec(appInfo)?.[1] ?? ''
+const highlightProblem = releaseHighlightProblem(appVersion, readFileSync(resolve(root, 'src/domain/releaseHighlights.ts'), 'utf8'))
+if (highlightProblem) {
+	console.error(`Release highlights: ${highlightProblem}`)
+	failed = true
+}
+
 const screenshotTags = [...appInfo.matchAll(/<screenshot\s+small-thumbnail="([^"]+)">([^<]+)<\/screenshot>/g)]
 if (screenshotTags.length === 0) {
 	console.error(`${appInfoRelative} must declare at least one screenshot pair`)
@@ -203,4 +211,4 @@ for (const relative of required) {
 	}
 }
 if (failed) process.exit(1)
-console.log(`Checked ${markdownFiles.length} Markdown files, README links, the synchronized user guide, and ${screenshotTags.length} screenshot pairs.`)
+console.log(`Checked ${markdownFiles.length} Markdown files, README links, the synchronized user guide, release highlights for ${appVersion}, and ${screenshotTags.length} screenshot pairs.`)

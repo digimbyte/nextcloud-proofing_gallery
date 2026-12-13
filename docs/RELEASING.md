@@ -188,7 +188,10 @@ contain one `proofing_gallery` directory, remain below 20 MiB, and contain both
    creating a tag.
 2. Review the App Store metadata against the current UI and guides, then align
    `appinfo/info.xml`, `package.json`, and `package-lock.json`; update the
-   changelog and run all release gates.
+   changelog and run all release gates. A new major.minor line also needs an
+   entry in `src/domain/releaseHighlights.ts` for the “What's new” dialog shown
+   after the update; `npm run check:docs` fails without one unless
+   `scripts/lib/release-highlights.mjs` exempts the line with a reason.
 3. Wait for `CI Gate` on the release commit on `main` and for a green weekly
    scheduled CI run (or start one manually), which covers the nine-target
    compatibility matrix. Then create the annotated tag from `main` and push it.

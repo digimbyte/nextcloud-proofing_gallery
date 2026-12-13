@@ -16,7 +16,8 @@ export interface ReleaseHighlights {
 
 /**
  * Highlights ship inside the app bundle, so the Studio never fetches anything to show them.
- * Add an entry only for a release photographers should notice; patch releases need none.
+ * Every new major.minor release line needs an entry; patch releases need none. `npm run check:docs`
+ * fails for a line without one unless scripts/lib/release-highlights.mjs exempts it with a reason.
  * Newest first.
  */
 export const releaseHighlights: ReleaseHighlights[] = [

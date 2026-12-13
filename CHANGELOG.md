@@ -2,8 +2,10 @@
 
 ## Unreleased
 
-Upgrade note: this version raises the app version to 0.14.1 so instances on
-0.14.0 apply the share-audit migration.
+## 0.15.0 — 2026-12-13
+
+Upgrade note: instances on 0.14.0 apply the share-audit migration when they
+update to this version.
 
 - Studio: **Duplicate…** in the gallery list and **Settings → General** starts
   a new draft from an existing gallery with the same source, settings and

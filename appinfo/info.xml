@@ -24,7 +24,7 @@ visitors change or reset their view. Sort by filename, capture date, last
 modified date, or file size in either direction. Existing collections retain
 their original order; images without a capture date remain visible at the end.
 
-Create and publish Fotobox galleries from the owner interface. An authenticated
+Create and publish photo booth galleries from the owner interface. An authenticated
 API provisions galleries and accepts JPEG uploads with stable photo links for
 QR codes. The API supports integration with external photobooth software;
 the external kiosk application is not included.
@@ -102,7 +102,7 @@ Vorlagen und Nextcloud-Integrationen, sofern aktiviert. Administrations-,
 Galerie-, Link- und Event-Wellen-Regeln werden gemeinsam ausgewertet, sodass
 ein öffentlicher Link nur erlauben kann, was alle geltenden Regeln zulassen.
 	]]></description>
-	<version>0.14.1</version>
+	<version>0.15.0</version>
 	<licence>AGPL-3.0-or-later</licence>
 	<author>soerennb</author>
 	<namespace>ProofingGallery</namespace>

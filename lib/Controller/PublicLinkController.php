@@ -225,6 +225,24 @@ final class PublicLinkController extends Controller {
 	}
 
 	#[NoAdminRequired]
+	#[ApiRoute(verb: 'POST', url: '/api/v1/galleries/{id}/public-links/{linkId}/activate')]
+	public function activatePublicLink(int $id, int $linkId, ?string $password = null, ?string $expiresAt = null): DataResponse {
+		try {
+			return new DataResponse($this->publicLinks->activate($this->galleries->get($this->userId(), $id), $linkId, $password, $expiresAt));
+		} catch (DoesNotExistException|AuthorizationException) {
+			return new DataResponse(['message' => 'Gallery not found'], Http::STATUS_NOT_FOUND);
+		} catch (PolicyViolationException $exception) {
+			return new DataResponse(['code' => $exception->policyCode, 'message' => $exception->getMessage()], Http::STATUS_FORBIDDEN);
+		} catch (GalleryNotReadyException $exception) {
+			return new DataResponse(['code' => 'gallery_not_ready', 'message' => $exception->getMessage(), ...$exception->report], Http::STATUS_UNPROCESSABLE_ENTITY);
+		} catch (\OCP\HintException|\OCP\Share\Exceptions\GenericShareException $exception) {
+			return new DataResponse(['message' => $exception->getMessage()], Http::STATUS_UNPROCESSABLE_ENTITY);
+		} catch (InvalidArgumentException $exception) {
+			return new DataResponse(['message' => $exception->getMessage()], Http::STATUS_UNPROCESSABLE_ENTITY);
+		}
+	}
+
+	#[NoAdminRequired]
 	#[ApiRoute(verb: 'DELETE', url: '/api/v1/galleries/{id}/public-links/{linkId}')]
 	public function revokePublicLink(int $id, int $linkId): DataResponse {
 		try {

@@ -20,7 +20,7 @@ import GalleryActionsMenu from './GalleryActionsMenu.vue'
 
 const props = defineProps<{ link: GalleryPublicLink; gallery: Gallery; collaboration: boolean }>()
 const emit = defineEmits<{
-	copy: []; edit: []; qr: []; 'add-domain': []; 'remove-domain': []; 'copy-domain': []; 'make-primary': []; revoke: []
+	copy: []; edit: []; activate: []; qr: []; 'add-domain': []; 'remove-domain': []; 'copy-domain': []; 'make-primary': []; revoke: []
 	navigate: [workspace: GalleryWorkspace, linkId?: number, area?: GalleryReviewArea]
 }>()
 
@@ -32,7 +32,7 @@ const reviewStatusLabels: Record<string, string> = {
 	approved: t('proofing_gallery', 'Approved'),
 }
 
-const state = computed<'active' | 'expired' | 'missing' | 'suspended' | 'revoked'>(() => {
+const state = computed<'active' | 'expired' | 'missing' | 'suspended' | 'revoked' | 'inactive'>(() => {
 	const link = props.link
 	if (link.status === 'active' && link.shareMissing) return 'missing'
 	if (link.status === 'active') return link.expired ? 'expired' : 'active'
@@ -45,6 +45,7 @@ const stateLabel = computed(() => ({
 	missing: t('proofing_gallery', 'Not reachable'),
 	suspended: t('proofing_gallery', 'Suspended'),
 	revoked: t('proofing_gallery', 'Revoked'),
+	inactive: t('proofing_gallery', 'Not active yet'),
 })[state.value])
 
 // A link already named "Primary link" keeps only the pin; the word stays for screen readers.
@@ -84,7 +85,7 @@ const reviewOverdue = computed(() => (props.link.review.current?.status ?? 'awai
 				{{ scope }}
 			</p>
 		</div>
-		<ClientLinkAddress v-if="link.status !== 'revoked'" class="link-row__token" :url="link.url" />
+		<ClientLinkAddress v-if="link.url && link.status !== 'revoked'" class="link-row__token" :url="link.url" />
 		<span v-else class="link-row__token link-row__token--gone" />
 		<ul class="link-row__guards" :aria-label="t('proofing_gallery', 'Access for this link')">
 			<li v-if="link.passwordProtected" :title="t('proofing_gallery', 'Password protected')">
@@ -111,7 +112,7 @@ const reviewOverdue = computed(() => (props.link.review.current?.status ?? 'awai
 					<ContentCopyIcon :size="18" />
 				</template>
 			</NcButton>
-			<NcButton v-if="link.status === 'active'"
+			<NcButton v-if="link.status === 'active' || link.status === 'inactive'"
 				variant="tertiary"
 				:aria-label="t('proofing_gallery', 'Edit')"
 				:title="t('proofing_gallery', 'Edit')"
@@ -120,6 +121,14 @@ const reviewOverdue = computed(() => (props.link.review.current?.status ?? 'awai
 					<PencilIcon :size="18" />
 				</template>
 			</NcButton>
+			<GalleryActionsMenu v-if="link.status === 'inactive'" :label="t('proofing_gallery', 'More actions for {name}', { name: link.name })">
+				<button role="menuitem"
+					type="button"
+					data-tone="danger"
+					@click="emit('revoke')">
+					{{ t('proofing_gallery', 'Remove link') }}
+				</button>
+			</GalleryActionsMenu>
 			<GalleryActionsMenu v-if="link.status === 'active'" :label="t('proofing_gallery', 'More actions for {name}', { name: link.name })">
 				<button v-if="reachable"
 					role="menuitem"
@@ -127,7 +136,7 @@ const reviewOverdue = computed(() => (props.link.review.current?.status ?? 'awai
 					@click="emit('qr')">
 					{{ t('proofing_gallery', 'Show QR code') }}
 				</button>
-				<a v-if="reachable" role="menuitem" :href="`mailto:?subject=${encodeURIComponent(gallery.title)}&body=${encodeURIComponent(link.url)}`">{{ t('proofing_gallery', 'Send by email') }}</a>
+				<a v-if="reachable" role="menuitem" :href="`mailto:?subject=${encodeURIComponent(gallery.title)}&body=${encodeURIComponent(link.url ?? '')}`">{{ t('proofing_gallery', 'Send by email') }}</a>
 				<button v-if="!link.customDomain"
 					role="menuitem"
 					type="button"
@@ -177,6 +186,14 @@ const reviewOverdue = computed(() => (props.link.review.current?.status ?? 'awai
 				{{ t('proofing_gallery', 'Remove domain') }}
 			</NcButton>
 		</div>
+		<p v-if="link.status === 'inactive'" class="link-card__repair">
+			{{ gallery.status === 'published'
+				? t('proofing_gallery', 'Copied with its settings from another gallery. It gets a new address when you activate it.')
+				: t('proofing_gallery', 'Copied with its settings from another gallery. Publish this gallery, then activate the link to give it a new address.') }}
+			<NcButton v-if="gallery.status === 'published'" variant="secondary" @click="emit('activate')">
+				{{ t('proofing_gallery', 'Activate link') }}
+			</NcButton>
+		</p>
 		<p v-if="link.shareMissing" class="link-card__repair">
 			{{ t('proofing_gallery', 'Nextcloud removed this link’s share, for example after it expired. Clients see “not found” until you set it up again.') }}
 			<NcButton v-if="gallery.status !== 'archived'" variant="secondary" @click="emit('edit')">

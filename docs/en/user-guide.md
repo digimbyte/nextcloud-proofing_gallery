@@ -71,6 +71,19 @@ mode is **Standard** or **Event**. Event delivery is available for the delivery,
 showcase, selection, and proofing purposes; receive-files galleries use one
 moderated upload inbox and do not support collections or event delivery.
 
+### Duplicate a gallery
+
+To start a new job from an existing gallery, open its actions in the gallery
+list and choose **Duplicate…**, or use **Settings → General → Duplicate
+gallery…**. Only the owner can duplicate a gallery. The copy is a draft with
+the same source folder or collection files, settings and design. Its client
+links are copied with their permissions, folders and language, but inactive:
+they have no address and no password yet. After you publish the copy, open
+**Share** and choose **Activate link** on each link you need; activation gives
+it a new address and lets you set a password and an expiry date. **Remove
+link** drops a copied link you do not need. Selections, comments, ratings,
+guests and event recipients stay with the original.
+
 ## Image sorting
 
 New galleries copy the studio default sort. In **Photos → What clients see →

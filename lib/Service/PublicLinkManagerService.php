@@ -166,6 +166,117 @@ final class PublicLinkManagerService {
 		return $this->present($gallery, $link);
 	}
 
+	/**
+	 * Copies the client links of $source into $target with the same configuration
+	 * but as inactive links: no native share, no password and no expiry. Event
+	 * links belong to their recipients and are never copied.
+	 */
+	public function copyInactive(Gallery $source, Gallery $target): int {
+		if ($source->getDeliveryMode() === 'event' || $target->getDeliveryMode() === 'event') return 0;
+		$copied = 0;
+		foreach ($this->links->findForGallery((int)$source->getId()) as $link) {
+			if ($link->getIsPrimary() || !in_array($link->getStatus(), ['active', 'suspended', PublicLink::STATUS_INACTIVE], true)) continue;
+			$now = $this->clock->getTime();
+			$copy = new PublicLink();
+			$copy->setGalleryId((int)$target->getId());
+			$copy->setCoreShareId(null);
+			$copy->setScopeAnchorId(null);
+			$copy->setToken(PublicLink::INACTIVE_TOKEN_PREFIX . bin2hex(random_bytes(16)));
+			$copy->setName($link->getName());
+			$copy->setStatus(PublicLink::STATUS_INACTIVE);
+			$copy->setIsPrimary(false);
+			$copy->setPolicy($link->getPolicy());
+			$copy->setFeedbackPolicyMode($link->getFeedbackPolicyMode());
+			$copy->setPermissionsPolicyMode($link->getPermissionsPolicyMode());
+			$copy->setNavigationPolicyMode($link->getNavigationPolicyMode());
+			$copy->setStartPath($link->getStartPath());
+			// Inactive links keep folder restrictions as paths; activation turns them into stable roots again.
+			$copy->setAllowedRootList($this->scopes->isMultiRoot($link) ? $this->scopes->roots($link) : []);
+			$copy->setScopeMode('legacy');
+			$copy->setViewMode($link->getViewMode());
+			$copy->setGroupDepth($link->getGroupDepth());
+			$copy->setMinOwnerRating($link->getMinOwnerRating());
+			$copy->setPublicLocale($link->getPublicLocale());
+			$copy->setReviewEnabled($link->getReviewEnabled());
+			$copy->setReviewDueDate(null);
+			$copy->setReviewSelectionMin($link->getReviewSelectionMin());
+			$copy->setReviewSelectionMax($link->getReviewSelectionMax());
+			$copy->setCreatedAt($now);
+			$copy->setUpdatedAt($now);
+			$this->links->insert($copy);
+			$copied++;
+		}
+		return $copied;
+	}
+
+	/**
+	 * Gives an inactive link its native share. The configured link is replaced by
+	 * a regular active link with a new token in one transaction.
+	 *
+	 * @return array<string, mixed>
+	 */
+	public function activate(Gallery $gallery, int $linkId, ?string $password, ?string $expiresAt): array {
+		return $this->recovery->locked((int)$gallery->getId(), function () use ($gallery, $linkId, $password, $expiresAt): array {
+			$gallery = $this->galleries->find((int)$gallery->getId());
+			$link = $this->owned($gallery, $linkId);
+			if ($link->getStatus() !== PublicLink::STATUS_INACTIVE) throw new \InvalidArgumentException('Only inactive links can be activated');
+			$config = PublicLinkConfiguration::fromArray([
+				...$this->inactiveConfiguration($link),
+				'password' => $password === '' ? null : $password,
+				'expiresAt' => $expiresAt,
+			]);
+			return $this->createLocked($gallery, $config, false, null, [], function () use ($link): void {
+				$this->links->delete($link);
+			});
+		});
+	}
+
+	/** @return array<string, mixed> */
+	private function updateInactive(Gallery $gallery, PublicLink $link, PublicLinkConfiguration $config): array {
+		if ($gallery->getStatus() === 'archived' || $gallery->getArchivedAt() !== null) throw new \InvalidArgumentException('Archived galleries cannot change public links');
+		if (in_array('inherit', [$config->feedbackPolicyMode, $config->permissionsPolicyMode, $config->navigationPolicyMode], true)) throw new \InvalidArgumentException('Only the standard primary link can inherit feedback permissions');
+		if ($config->viewMode === 'recursive') $this->capabilities->assertFeature('recursiveGalleries');
+		$config = $this->validateScope($gallery, $config);
+		$link->setName($config->name);
+		$link->setPolicy(json_encode($config->policy, JSON_THROW_ON_ERROR));
+		$link->setFeedbackPolicyMode($config->feedbackPolicyMode ?? 'custom');
+		$link->setPermissionsPolicyMode($config->permissionsPolicyMode ?? 'custom');
+		$link->setNavigationPolicyMode($config->navigationPolicyMode ?? 'custom');
+		$link->setStartPath($config->startPath);
+		$link->setAllowedRootList($config->allowedRoots);
+		$link->setViewMode($config->viewMode);
+		$link->setGroupDepth($config->groupDepth);
+		$link->setMinOwnerRating($config->minOwnerRating);
+		$link->setPublicLocale($config->publicLocale);
+		$link->setReviewEnabled($config->reviewEnabled);
+		$link->setReviewDueDate($config->reviewEnabled ? $config->reviewDueDate : null);
+		$link->setReviewSelectionMin($config->reviewEnabled ? $config->reviewSelectionMinimum : null);
+		$link->setReviewSelectionMax($config->reviewEnabled ? $config->reviewSelectionMaximum : null);
+		$link->setUpdatedAt($this->clock->getTime());
+		return $this->present($gallery, $this->links->update($link));
+	}
+
+	/** @return array<string, mixed> */
+	private function inactiveConfiguration(PublicLink $link): array {
+		return [
+			'name' => $link->getName(),
+			'policy' => json_decode($link->getPolicy(), true, flags: JSON_THROW_ON_ERROR),
+			'startPath' => $link->getStartPath(),
+			'allowedRoots' => $link->allowedRootList(),
+			'viewMode' => $link->getViewMode(),
+			'groupDepth' => $link->getGroupDepth(),
+			'minOwnerRating' => $link->getMinOwnerRating(),
+			'publicLocale' => $link->getPublicLocale(),
+			'reviewEnabled' => $link->getReviewEnabled(),
+			'reviewDueDate' => $link->getReviewDueDate(),
+			'reviewSelectionMinimum' => $link->getReviewSelectionMin(),
+			'reviewSelectionMaximum' => $link->getReviewSelectionMax(),
+			'feedbackPolicyMode' => $link->getFeedbackPolicyMode(),
+			'permissionsPolicyMode' => $link->getPermissionsPolicyMode(),
+			'navigationPolicyMode' => $link->getNavigationPolicyMode(),
+		];
+	}
+
 	/** @return array<string, mixed> */
 	public function update(Gallery $gallery, int $linkId, PublicLinkConfiguration $config, bool $recoverMissingShare = false): array {
 		if ($gallery->getDeliveryMode() === 'event') throw new \InvalidArgumentException('Event links are managed by event delivery');
@@ -266,6 +377,7 @@ final class PublicLinkManagerService {
 	 */
 	private function updateLocked(Gallery $gallery, int $linkId, PublicLinkConfiguration $config, ?string $privateRoot, array $groupRoots, bool $recoverMissingShare, ?callable $persistRecipient): array {
 		$link = $this->owned($gallery, $linkId);
+		if ($link->getStatus() === PublicLink::STATUS_INACTIVE) return $this->updateInactive($gallery, $link, $config);
 		$config = $this->inheritance->configure($gallery, $link, $config);
 		$repairingScope = $gallery->getDeliveryMode() !== 'event' && $link->getStatus() === 'suspended' && $link->getScopeMode() === 'empty';
 		$this->assertLinkManagementAllowed($gallery, $config, false, $repairingScope);
@@ -411,6 +523,13 @@ final class PublicLinkManagerService {
 	private function revokeLocked(Gallery $gallery, int $linkId, string $actorUid): array {
 		$link = $this->owned($gallery, $linkId);
 		if ($link->getIsPrimary()) throw new \InvalidArgumentException('Use the legacy revoke action for the primary link');
+		if ($link->getStatus() === PublicLink::STATUS_INACTIVE) {
+			// It never had a native share, so nothing public has to be withdrawn.
+			$link->setStatus('revoked');
+			$link->setRevokedAt($this->clock->getTime());
+			$link->setUpdatedAt($this->clock->getTime());
+			return $this->present($gallery, $this->links->update($link));
+		}
 		if (in_array($link->getStatus(), ['active', 'suspended'], true)) {
 			try {
 				$this->recovery->revoke($gallery, $link);
@@ -474,10 +593,11 @@ final class PublicLinkManagerService {
 			'passwordProtected' => isset(($protected ?? $this->passwordProtected([$link]))[(int)$link->getCoreShareId()]),
 			...$this->policies->navigation(\OCA\ProofingGallery\Dto\GallerySettings::fromArray(json_decode($gallery->getSettings(), true, flags: JSON_THROW_ON_ERROR)), $link),
 			'policy' => $this->policies->forLink(\OCA\ProofingGallery\Dto\GallerySettings::fromArray(json_decode($gallery->getSettings(), true, flags: JSON_THROW_ON_ERROR)), $link)->jsonSerialize(),
-			'allowedRoots' => $this->scopes->roots($link),
-			'url' => $domain !== null && $domain['status'] === 'verified'
+			// An inactive link keeps only its own restrictions, not the start folder a native scope reports.
+			'allowedRoots' => $link->getStatus() === PublicLink::STATUS_INACTIVE ? $link->allowedRootList() : $this->scopes->roots($link),
+			'url' => $link->getStatus() === PublicLink::STATUS_INACTIVE ? null : ($domain !== null && $domain['status'] === 'verified'
 				? 'https://' . $domain['domain'] . '/'
-				: $this->urls->linkToRouteAbsolute('files_sharing.sharecontroller.showShare', ['token' => $link->getToken()]),
+				: $this->urls->linkToRouteAbsolute('files_sharing.sharecontroller.showShare', ['token' => $link->getToken()])),
 			'customDomain' => $domain === null ? null : [
 				'id' => (int)$domain['id'], 'domain' => (string)$domain['domain'], 'status' => (string)$domain['status'],
 				'verificationName' => '_proofing-gallery.' . $domain['domain'], 'verificationValue' => (string)$domain['verification_token'],

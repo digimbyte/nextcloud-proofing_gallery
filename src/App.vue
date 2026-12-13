@@ -173,11 +173,11 @@ function loadMore() {
 	if (nextCursor.value !== null && !loadingMore.value) load(false)
 }
 
-function created(gallery: Gallery) {
+function created(gallery: Gallery, message = t('proofing_gallery', 'Gallery created.')) {
 	showCreate.value = false
 	selectGallery(gallery, gallery.deliveryMode === 'event' ? 'share' : undefined)
 	load().catch(() => {})
-	notify('success', t('proofing_gallery', 'Gallery created.')).catch(() => {})
+	notify('success', message).catch(() => {})
 }
 
 async function selectGallery(gallery: Gallery | GalleryListItem, workspace?: string) {
@@ -631,6 +631,7 @@ function onMobileViewportChange(event: MediaQueryListEvent) {
 							@task="openGalleryTask"
 							@share="openShare"
 							@cover="openShare($event, true)"
+							@duplicated="created($event, t('proofing_gallery', 'Gallery duplicated. The copy is a draft.'))"
 							@archive="archive"
 							@restore="restore"
 							@delete="deleting = [$event]"

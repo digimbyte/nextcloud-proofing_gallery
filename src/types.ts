@@ -296,7 +296,8 @@ export interface GalleryPublicLink {
 	id: number
 	galleryId: number
 	name: string
-	status: 'active' | 'suspended' | 'revoked'
+	/** inactive: copied from another gallery, without an address until it is activated. */
+	status: 'active' | 'suspended' | 'revoked' | 'inactive'
 	expiresAt?: string | null
 	expired?: boolean
 	passwordProtected?: boolean
@@ -322,7 +323,8 @@ export interface GalleryPublicLink {
 	createdAt: number
 	updatedAt: number
 	revokedAt: number | null
-	url: string
+	/** null while the link is inactive. */
+	url: string | null
 	customDomain: { id: number; domain: string; status: 'pending' | 'verified' | 'revoked'; verificationName: string; verificationValue: string } | null
 }
 

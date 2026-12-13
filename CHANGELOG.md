@@ -5,6 +5,12 @@
 Upgrade note: this version raises the app version to 0.14.1 so instances on
 0.14.0 apply the share-audit migration.
 
+- Studio: **Duplicate…** in the gallery list and **Settings → General** starts
+  a new draft from an existing gallery with the same source, settings and
+  design. Client links are copied with their configuration but inactive: no
+  address, no password and no expiry until you choose **Activate link** after
+  publishing, which gives each one a new address. Selections, comments,
+  ratings, guests and event recipients are not copied.
 - Public gallery: an options sheet or other overlay that Ionic has not finished
   rendering stays hidden, so it can no longer cover the page invisibly and
   swallow every tap after a viewport change.

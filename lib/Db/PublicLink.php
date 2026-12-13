@@ -60,6 +60,10 @@ use OCP\DB\Types;
  * @method void setRevokedAt(?int $revokedAt)
  */
 final class PublicLink extends Entity implements \JsonSerializable {
+	/** A configured link without a native share: copied from another gallery, never reachable until activated. */
+	public const STATUS_INACTIVE = 'inactive';
+	public const INACTIVE_TOKEN_PREFIX = 'inactive-';
+
 	protected int $galleryId = 0;
 	protected ?int $coreShareId = null;
 	protected ?int $scopeAnchorId = null;

@@ -96,6 +96,17 @@ export async function createGallery(payload: {
 	return data
 }
 
+/**
+ * A new draft from an existing gallery: same source, settings and design; its client links arrive inactive.
+ *
+ * @param id The gallery to copy.
+ * @param title The title of the copy.
+ */
+export async function duplicateGallery(id: number, title: string): Promise<Gallery> {
+	const { data } = await axios.post<Gallery>(`${galleriesUrl}/${id}/duplicate`, { title })
+	return data
+}
+
 export async function updateGallery(
 	id: number,
 	payload: { title?: string; settings?: Partial<Gallery['settings']> | CanonicalGallerySettings; expectedRevision?: number },
@@ -183,6 +194,11 @@ export async function deleteReviewTalkConversation(id: number, linkId: number): 
 
 export async function makePublicLinkPrimary(id: number, linkId: number): Promise<GalleryPublicLink> {
 	const { data } = await axios.post(`${galleriesUrl}/${id}/public-links/${linkId}/primary`)
+	return data
+}
+
+export async function activatePublicLink(id: number, linkId: number, payload: { password?: string | null; expiresAt?: string | null } = {}): Promise<GalleryPublicLink> {
+	const { data } = await axios.post(`${galleriesUrl}/${id}/public-links/${linkId}/activate`, payload)
 	return data
 }
 

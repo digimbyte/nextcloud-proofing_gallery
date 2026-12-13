@@ -43,7 +43,7 @@ final class ReviewWorkflowService {
 			'dueDate' => $rules['dueDate'],
 			'rules' => ['minimum' => $rules['minimum'], 'maximum' => $rules['maximum']],
 			'progress' => $selection === null ? null : ['count' => (int)$selection['item_count'], 'status' => (string)$selection['status']],
-			'current' => $link->getReviewEnabled() ? $this->present($this->ensure($link)) : null,
+			'current' => $link->getReviewEnabled() && $link->getStatus() !== PublicLink::STATUS_INACTIVE ? $this->present($this->ensure($link)) : null,
 		];
 	}
 
@@ -55,6 +55,8 @@ final class ReviewWorkflowService {
 		$shareIds = array_values(array_filter(array_map(static fn (PublicLink $link): ?int => $link->getCoreShareId(), $links), static fn (?int $id): bool => $id !== null));
 		$expirations = $this->links->shareExpirations($shareIds);
 		foreach ($links as $link) {
+			// Inactive links have no client yet, so they have no review round either.
+			if ($link->getStatus() === PublicLink::STATUS_INACTIVE) continue;
 			$current = $link->getReviewEnabled() ? $this->ensure($link) : null;
 			$expiration = $expirations[$link->getCoreShareId()] ?? null;
 			$timestamp = $expiration === null ? false : strtotime($expiration);

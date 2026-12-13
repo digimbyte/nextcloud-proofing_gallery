@@ -76,6 +76,21 @@ Fotobox-Events**, begleitet ein Event von der Einrichtung bis zum Aufräumen; di
 [Referenz zur Fotobox-Anbindung](https://soerennb.github.io/nextcloud-proofing_gallery/de/fotobox-integration/) beschreibt die
 Kiosk-Schnittstelle und den QR-Ablauf.
 
+### Galerie duplizieren
+
+Um einen neuen Auftrag aus einer bestehenden Galerie zu beginnen, öffne ihre
+Aktionen in der Galerieliste und wähle **Duplizieren…** oder nutze
+**Einstellungen → Allgemein → Galerie duplizieren…**. Duplizieren kann nur der
+Eigentümer. Die Kopie ist ein Entwurf mit demselben Quellordner bzw. denselben
+Sammlungsdateien, denselben Einstellungen und demselben Design. Ihre
+Kundenlinks werden mit Berechtigungen, Ordnern und Sprache kopiert, aber
+inaktiv: Sie haben noch keine Adresse und kein Passwort. Nachdem du die Kopie
+veröffentlicht hast, öffne **Teilen** und wähle bei jedem benötigten Link
+**Link aktivieren**; dabei erhält er eine neue Adresse, und du kannst Passwort
+und Ablaufdatum festlegen. Mit **Link entfernen** verwirfst du einen kopierten
+Link, den du nicht brauchst. Auswahlen, Kommentare, Bewertungen, Gäste und
+Event-Empfänger bleiben beim Original.
+
 ## Bilder sortieren
 
 Neue Galerien übernehmen eine Kopie des Studiostandards. Unter **Fotos → Was

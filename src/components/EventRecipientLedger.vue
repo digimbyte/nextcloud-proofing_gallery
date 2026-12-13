@@ -302,7 +302,7 @@ onBeforeUnmount(linkRequests.dispose)
 										<ContentCopyIcon :size="17" />
 									</template>{{ t('proofing_gallery', 'Copy') }}
 								</NcButton><a v-if="history.link?.status === 'active'"
-									:href="history.link.url"
+									:href="history.link.url ?? undefined"
 									target="_blank"
 									rel="noopener"><OpenInNewIcon :size="17" />{{ t('proofing_gallery', 'Open') }}</a><NcButton v-if="history.allowedActions?.includes('edit')" variant="tertiary" @click="recoveryNeeded = false; liveEditor = { ...history, groupRoots: [...history.groupRoots] }">
 										{{ t('proofing_gallery', 'Edit live link') }}

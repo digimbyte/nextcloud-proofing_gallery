@@ -1,0 +1,2 @@
+# E2E test password in the original duplicate-gallery commit (false positive; marked inline since 4c90616e)
+7edc0bc5e16dc1d13c02f0d6ad96d1e48e2db64c:tests/e2e/gallery-duplicate.spec.ts:generic-api-key:53

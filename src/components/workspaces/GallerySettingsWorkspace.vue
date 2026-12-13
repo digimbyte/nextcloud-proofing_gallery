@@ -3,7 +3,8 @@ import { t } from '../../l10n.ts'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import ArchiveOutlineIcon from 'vue-material-design-icons/ArchiveOutline.vue'
 import ArrowRightIcon from 'vue-material-design-icons/ArrowRight.vue'
-import { computed } from 'vue'
+import ContentCopyIcon from 'vue-material-design-icons/ContentCopy.vue'
+import { computed, defineAsyncComponent, ref } from 'vue'
 import type { GallerySettings } from '../../domain/gallerySettings.ts'
 import { availableGallerySettingsSections, normalizeGallerySettingsSection } from '../../domain/gallerySettingsOptions.ts'
 import type { GallerySettingsSection } from '../../domain/gallerySettingsOptions.ts'
@@ -15,6 +16,8 @@ import GallerySettingsGeneral from '../settings/GallerySettingsGeneral.vue'
 import GalleryAutomationWorkspace from './GalleryAutomationWorkspace.vue'
 import GalleryPrivacyWorkspace from './GalleryPrivacyWorkspace.vue'
 import GalleryTeamWorkspace from './GalleryTeamWorkspace.vue'
+
+const DuplicateGalleryDialog = defineAsyncComponent(() => import('../DuplicateGalleryDialog.vue'))
 
 const props = defineProps<{
 	gallery: Gallery
@@ -39,6 +42,12 @@ const selectedPresetId = defineModel<number | null>('selectedPresetId', { requir
 const presetName = defineModel<string>('presetName', { required: true })
 const sections = computed(() => availableGallerySettingsSections(props.gallery))
 const active = computed(() => normalizeGallerySettingsSection(props.gallery, props.section))
+const duplicating = ref(false)
+
+function duplicated(copy: Gallery) {
+	duplicating.value = false
+	window.location.hash = `gallery/${copy.id}`
+}
 </script>
 
 <template>
@@ -58,20 +67,39 @@ const active = computed(() => normalizeGallerySettingsSection(props.gallery, pro
 			</a>
 		</nav>
 		<div class="settings-workspace__content">
-			<GallerySettingsGeneral v-if="active === 'general'"
-				v-model:title="title"
-				v-model:settings="settings"
-				v-model:selected-preset-id="selectedPresetId"
-				v-model:preset-name="presetName"
-				:gallery="gallery"
-				:presets="presets"
-				:presets-loading="presetsLoading"
-				:preset-saving="presetSaving"
-				@select-preset="emit('select-preset')"
-				@apply-preset="emit('apply-preset')"
-				@save-preset="emit('save-preset')"
-				@update-preset="emit('update-preset')"
-				@remove-preset="emit('remove-preset')" />
+			<template v-if="active === 'general'">
+				<GallerySettingsGeneral
+					v-model:title="title"
+					v-model:settings="settings"
+					v-model:selected-preset-id="selectedPresetId"
+					v-model:preset-name="presetName"
+					:gallery="gallery"
+					:presets="presets"
+					:presets-loading="presetsLoading"
+					:preset-saving="presetSaving"
+					@select-preset="emit('select-preset')"
+					@apply-preset="emit('apply-preset')"
+					@save-preset="emit('save-preset')"
+					@update-preset="emit('update-preset')"
+					@remove-preset="emit('remove-preset')" />
+				<section v-if="gallery.permissions.role === 'owner'" class="settings-section">
+					<div class="section-heading">
+						<h2>{{ t('proofing_gallery', 'Use as template') }}</h2><p>{{ t('proofing_gallery', 'Start a new draft with the same photos, settings, design and client links. Client feedback stays here.') }}</p>
+					</div>
+					<p>
+						<NcButton @click="duplicating = true">
+							<template #icon>
+								<ContentCopyIcon :size="20" />
+							</template>
+							{{ t('proofing_gallery', 'Duplicate gallery…') }}
+						</NcButton>
+					</p>
+					<DuplicateGalleryDialog v-if="duplicating"
+						:gallery="gallery"
+						@close="duplicating = false"
+						@duplicated="duplicated" />
+				</section>
+			</template>
 			<GalleryFeedbackRules v-else-if="active === 'feedback'" v-model:settings="settings" :gallery="gallery" />
 			<GalleryTeamWorkspace v-else-if="active === 'team'" :gallery="gallery" />
 			<GalleryAutomationWorkspace v-else-if="active === 'automation'" v-model:settings="settings" :gallery="gallery" />

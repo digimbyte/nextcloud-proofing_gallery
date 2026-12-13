@@ -18,7 +18,7 @@ import { inheritedLinkNavigation, inheritedLinkPermissions } from '../domain/pub
 import { feedbackBlock, feedbackFeatures, feedbackLabels, inheritedFeedback } from '../domain/feedbackPermissions.ts'
 import type { GallerySettings } from '../domain/gallerySettings.ts'
 import type { GalleryReviewArea, GalleryWorkspace } from '../domain/gallerySettingsOptions.ts'
-import { fetchGallery, fetchPublicLinks, fetchShareAudit, makePublicLinkPrimary, requestCustomDomain, revokeCustomDomain, revokePublicLink, savePublicLink } from '../services/galleryApi.ts'
+import { activatePublicLink, fetchGallery, fetchPublicLinks, fetchShareAudit, makePublicLinkPrimary, requestCustomDomain, revokeCustomDomain, revokePublicLink, savePublicLink } from '../services/galleryApi.ts'
 import type { Gallery, GalleryPublicLink, PublicLinkPolicy, ShareAuditItem } from '../types.ts'
 import { formatDateTime } from '../domain/dateFormat.ts'
 import { downloadScopeLabels as scopeLabels } from '../domain/downloadScopeLabels.ts'
@@ -45,9 +45,9 @@ const qrUrl = ref('')
  *
  * @param link The client link to classify.
  */
-const isInactive = (link: GalleryPublicLink) => link.status === 'revoked' || (link.expired && !link.primary && !link.shareMissing)
-const currentLinks = computed(() => links.value.filter(link => !isInactive(link)))
-const inactiveLinks = computed(() => links.value.filter(isInactive))
+const isFolded = (link: GalleryPublicLink) => link.status === 'revoked' || (link.expired && !link.primary && !link.shareMissing)
+const currentLinks = computed(() => links.value.filter(link => !isFolded(link)))
+const inactiveLinks = computed(() => links.value.filter(isFolded))
 const inactiveOpen = ref(false)
 const presetLabels: Record<string, string> = {
 	presentation: t('proofing_gallery', 'View only'),
@@ -58,6 +58,9 @@ const presetLabels: Record<string, string> = {
 }
 const draft = ref(createDraft())
 const editingPrimary = computed(() => links.value.some(link => link.id === editingId.value && link.primary))
+// A link copied from another gallery has no address yet; password and expiry are chosen when it is activated.
+const editingCopied = computed(() => links.value.some(link => link.id === editingId.value && link.status === 'inactive'))
+const activating = ref(false)
 const feedbackPermissions = computed(() => draft.value.feedbackPolicyMode === 'inherit' ? inheritedFeedback(props.settings) : draft.value.policy)
 const inheritsEverything = computed(() => editingPrimary.value && draft.value.feedbackPolicyMode === 'inherit' && draft.value.permissionsPolicyMode === 'inherit' && draft.value.navigationPolicyMode === 'inherit')
 /** One line that says what the collapsed feedback, download and navigation settings amount to. */
@@ -122,15 +125,17 @@ watch([() => props.focusedLinkId, loading], ([linkId, pending]) => {
 
 function startNew() {
 	recoveryNeeded.value = false
+	activating.value = false
 	draft.value = createDraft()
 	applyPreset('presentation')
 	editingId.value = 'new'
 }
 
-function edit(link: GalleryPublicLink) {
+function edit(link: GalleryPublicLink, activate = false) {
+	activating.value = activate && link.status === 'inactive'
 	recoveryNeeded.value = link.shareMissing === true
 	recoveryNotice.value = ''
-	draft.value = { ...createDraft(), preset: matchingPreset(link.policy), expiresAt: link.expiresAt ?? '', name: link.name, feedbackPolicyMode: link.feedbackPolicyMode, permissionsPolicyMode: link.permissionsPolicyMode, navigationPolicyMode: link.navigationPolicyMode, startPath: link.startPath, allowedRoots: link.scopeMode === 'nodes' ? [...(link.allowedRoots ?? [])] : [], viewMode: link.viewMode, groupDepth: link.groupDepth, minOwnerRating: link.minOwnerRating, publicLocale: link.publicLocale, reviewEnabled: link.reviewEnabled, reviewDueDate: link.reviewDueDate ?? '', reviewSelectionMinimum: link.reviewSelectionMinimum, reviewSelectionMaximum: link.reviewSelectionMaximum, policy: structuredClone(link.policy) }
+	draft.value = { ...createDraft(), preset: matchingPreset(link.policy), expiresAt: link.expiresAt ?? '', name: link.name, feedbackPolicyMode: link.feedbackPolicyMode, permissionsPolicyMode: link.permissionsPolicyMode, navigationPolicyMode: link.navigationPolicyMode, startPath: link.startPath, allowedRoots: link.scopeMode === 'nodes' || link.status === 'inactive' ? [...(link.allowedRoots ?? [])] : [], viewMode: link.viewMode, groupDepth: link.groupDepth, minOwnerRating: link.minOwnerRating, publicLocale: link.publicLocale, reviewEnabled: link.reviewEnabled, reviewDueDate: link.reviewDueDate ?? '', reviewSelectionMinimum: link.reviewSelectionMinimum, reviewSelectionMaximum: link.reviewSelectionMaximum, policy: structuredClone(link.policy) }
 	editingId.value = link.id
 }
 
@@ -169,6 +174,7 @@ async function save(choices?: ShareRecoveryChoices) {
 		const link = await savePublicLink(props.gallery.id, editingId.value === 'new' ? null : editingId.value as number, {
 			...configuredDraft(), reviewDueDate: draft.value.reviewDueDate || null, password: draft.value.password || null, expiresAt: draft.value.expiresAt || null, ...choices,
 		})
+		if (activating.value) return await activateCopied(link)
 		links.value = editingId.value === 'new' ? [...links.value, link] : links.value.map(item => item.id === link.id ? link : item)
 		editingId.value = null
 		recoveryNeeded.value = false
@@ -181,6 +187,15 @@ async function save(choices?: ShareRecoveryChoices) {
 	} finally { saving.value = false }
 }
 
+// Activation replaces the copied link with a new active one under a new address.
+async function activateCopied(link: GalleryPublicLink) {
+	await activatePublicLink(props.gallery.id, link.id, { password: draft.value.password || null, expiresAt: draft.value.expiresAt || null })
+	links.value = (await fetchPublicLinks(props.gallery.id)).items
+	editingId.value = null
+	activating.value = false
+	showSuccess(t('proofing_gallery', 'Link activated. Clients can now open it.'))
+}
+
 async function makePrimary(link: GalleryPublicLink) {
 	try {
 		await makePublicLinkPrimary(props.gallery.id, link.id)
@@ -191,7 +206,13 @@ async function makePrimary(link: GalleryPublicLink) {
 }
 
 async function revoke(link: GalleryPublicLink) {
-	if (!await confirmAction({
+	const copied = link.status === 'inactive' && {
+		name: t('proofing_gallery', 'Remove “{name}”?', { name: link.name }),
+		message: t('proofing_gallery', 'This copied link was never shared, so no client loses access.'),
+		confirmLabel: t('proofing_gallery', 'Remove link'),
+		destructive: true,
+	}
+	if (!await confirmAction(copied || {
 		name: t('proofing_gallery', 'Revoke “{name}”?', { name: link.name }),
 		message: t('proofing_gallery', 'Guests using this link lose access immediately. A revoked link cannot be turned back on; create a new link instead.'),
 		confirmLabel: t('proofing_gallery', 'Revoke link'),
@@ -215,10 +236,12 @@ async function loadMoreAudit() {
 }
 
 function showQr(link: GalleryPublicLink) {
+	if (!link.url) return
 	qrUrl.value = link.url
 }
 
 async function copy(link: GalleryPublicLink) {
+	if (!link.url) return
 	await navigator.clipboard.writeText(link.url)
 	showSuccess(t('proofing_gallery', 'Gallery link copied.'))
 }
@@ -303,6 +326,7 @@ onMounted(load)
 					@copy-domain="copyDomainRecord(link)"
 					@make-primary="makePrimary(link)"
 					@revoke="revoke(link)"
+					@activate="edit(link, true)"
 					@navigate="(workspace, linkId, area) => emit('navigate', workspace, linkId, area)" />
 			</div>
 			<details v-if="inactiveLinks.length"
@@ -338,7 +362,7 @@ onMounted(load)
 			@close="editingId = null">
 			<form class="link-editor" @submit.prevent="save()" @keydown.esc.prevent="editingId = null">
 				<h2 id="link-editor-title" class="link-editor__title">
-					{{ editingId === 'new' ? t('proofing_gallery', 'Create client link') : t('proofing_gallery', 'Edit client link') }}
+					{{ editingId === 'new' ? t('proofing_gallery', 'Create client link') : activating ? t('proofing_gallery', 'Activate client link') : t('proofing_gallery', 'Edit client link') }}
 				</h2>
 				<PublicShareRecoveryForm v-if="recoveryNeeded"
 					:busy="saving"
@@ -350,7 +374,10 @@ onMounted(load)
 						name="linkName"
 						required
 						maxlength="120"></label>
-					<div class="link-editor__grid">
+					<p v-if="editingCopied && !activating" class="link-editor__note">
+						{{ t('proofing_gallery', 'You choose a password and an expiry date when you activate this link.') }}
+					</p>
+					<div v-else class="link-editor__grid">
 						<label><span>{{ t('proofing_gallery', 'Password') }}</span><input v-model="draft.password"
 							name="linkPassword"
 							type="password"
@@ -422,7 +449,7 @@ onMounted(load)
 
 				<div class="link-editor__actions">
 					<NcButton type="submit" variant="primary" :disabled="saving">
-						{{ saving ? t('proofing_gallery', 'Saving…') : t('proofing_gallery', 'Save link') }}
+						{{ saving ? t('proofing_gallery', 'Saving…') : activating ? t('proofing_gallery', 'Activate link') : t('proofing_gallery', 'Save link') }}
 					</NcButton><NcButton type="button" variant="tertiary" @click="editingId = null">
 						{{ t('proofing_gallery', 'Cancel') }}
 					</NcButton>
@@ -503,6 +530,8 @@ onMounted(load)
 .link-editor label.link-editor__review input { width: 18px; min-height: 0; height: 18px; margin: 0; }
 
 .link-editor__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+
+.link-editor__note { margin: 0; color: var(--color-text-maxcontrast); }
 
 .link-editor label { display: grid; gap: 5px; min-width: 0; font-size: 12px; }
 

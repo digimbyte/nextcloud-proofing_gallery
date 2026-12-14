@@ -15,6 +15,7 @@ const props = defineProps<{
 	annotationNumbers: Map<number, number[]>
 	editingCommentId: number | null
 	editingCommentBody: string
+	readOnly?: boolean
 }>()
 const emit = defineEmits<{
 	'update:editing-comment-body': [value: string]
@@ -46,6 +47,10 @@ const threads = computed(() => {
 	}
 	return [...grouped.values()]
 })
+const threadGroups = computed(() => [
+	{ resolved: false, threads: threads.value.filter(thread => typeof thread.root.resolvedAt !== 'number') },
+	{ resolved: true, threads: threads.value.filter(thread => typeof thread.root.resolvedAt === 'number') },
+])
 
 function isExpanded(key: string): boolean {
 	return expandedKeys.value.includes(key)
@@ -59,43 +64,54 @@ function toggle(key: string): void {
 </script>
 
 <template>
-	<div v-if="threads.length" class="pin-thread-list">
-		<section v-for="thread in threads" :key="thread.key" class="pin-thread">
-			<header>
-				<button type="button"
-					class="pin-thread__toggle"
-					:aria-expanded="isExpanded(thread.key)"
-					:aria-controls="`pin-thread-${thread.root.id}`"
-					@click="toggle(thread.key)">
-					<ChevronDownIcon v-if="isExpanded(thread.key)" :size="18" aria-hidden="true" />
-					<ChevronRightIcon v-else :size="18" aria-hidden="true" />
-					<span class="pin-thread__number">{{ thread.number }}</span>
-					<strong>{{ t('proofing_gallery', 'Note {number}', { number: thread.number }) }}</strong>
-					<small>{{ n('proofing_gallery', '%n comment', '%n comments', thread.comments.length) }}</small>
-				</button>
-				<button type="button"
-					class="pin-thread__open"
-					:aria-label="t('proofing_gallery', 'Open note {number}', { number: thread.number })"
-					:title="t('proofing_gallery', 'Open note {number}', { number: thread.number })"
-					@click="emit('open', thread.root.id)">
-					<ChevronRightIcon :size="20" aria-hidden="true" />
-				</button>
-			</header>
-			<div v-if="isExpanded(thread.key)" :id="`pin-thread-${thread.root.id}`" class="pin-thread__comments">
-				<PublicLightboxComments
-					:comments="thread.comments"
-					:annotation-numbers="annotationNumbers"
-					:selected-comment-id="thread.root.id"
-					:editing-comment-id="editingCommentId"
-					:editing-comment-body="editingCommentBody"
-					@edit="emit('edit', $event)"
-					@save="emit('save', $event)"
-					@update:editing-comment-body="emit('update:editing-comment-body', $event)"
-					@cancel-edit="emit('cancel-edit')"
-					@delete="emit('delete', $event)" />
+	<template v-if="threads.length">
+		<component :is="group.resolved ? 'details' : 'div'"
+			v-for="group in threadGroups.filter(value => value.threads.length)"
+			:key="String(group.resolved)"
+			:class="group.resolved ? 'pin-thread-resolved' : 'pin-thread-active'">
+			<summary v-if="group.resolved">
+				{{ t('proofing_gallery', 'Resolved') }} ({{ group.threads.length }})
+			</summary>
+			<div class="pin-thread-list">
+				<section v-for="thread in group.threads" :key="thread.key" class="pin-thread">
+					<header>
+						<button type="button"
+							class="pin-thread__toggle"
+							:aria-expanded="isExpanded(thread.key)"
+							:aria-controls="`pin-thread-${thread.root.id}`"
+							@click="toggle(thread.key)">
+							<ChevronDownIcon v-if="isExpanded(thread.key)" :size="18" aria-hidden="true" />
+							<ChevronRightIcon v-else :size="18" aria-hidden="true" />
+							<span class="pin-thread__number">{{ thread.number }}</span>
+							<strong>{{ t('proofing_gallery', 'Note {number}', { number: thread.number }) }}</strong>
+							<small>{{ n('proofing_gallery', '%n comment', '%n comments', thread.comments.length) }}</small>
+						</button>
+						<button type="button"
+							class="pin-thread__open"
+							:aria-label="t('proofing_gallery', 'Open note {number}', { number: thread.number })"
+							:title="t('proofing_gallery', 'Open note {number}', { number: thread.number })"
+							@click="emit('open', thread.root.id)">
+							<ChevronRightIcon :size="20" aria-hidden="true" />
+						</button>
+					</header>
+					<div v-if="isExpanded(thread.key)" :id="`pin-thread-${thread.root.id}`" class="pin-thread__comments">
+						<PublicLightboxComments
+							:comments="thread.comments"
+							:annotation-numbers="annotationNumbers"
+							:selected-comment-id="thread.root.id"
+							:editing-comment-id="editingCommentId"
+							:editing-comment-body="editingCommentBody"
+							:read-only="readOnly || group.resolved"
+							@edit="emit('edit', $event)"
+							@save="emit('save', $event)"
+							@update:editing-comment-body="emit('update:editing-comment-body', $event)"
+							@cancel-edit="emit('cancel-edit')"
+							@delete="emit('delete', $event)" />
+					</div>
+				</section>
 			</div>
-		</section>
-	</div>
+		</component>
+	</template>
 	<p v-else class="pin-thread-list__empty">
 		{{ t('proofing_gallery', 'No spots marked yet.') }}
 	</p>
@@ -103,6 +119,12 @@ function toggle(key: string): void {
 
 <style scoped>
 .pin-thread-list { display: grid; gap: 9px; }
+
+.pin-thread-resolved { margin-top: 12px; border-top: 1px solid var(--ion-border-color); }
+
+.pin-thread-resolved > summary { padding: 14px 0; color: var(--ion-color-medium); font-size: 13px; font-weight: 700; cursor: pointer; }
+
+.pin-thread-resolved > summary:focus-visible { outline: 2px solid var(--gallery-accent); outline-offset: 2px; }
 
 .pin-thread { overflow: hidden; border: 1px solid var(--ion-border-color); border-radius: 12px; background: var(--ion-color-light); }
 

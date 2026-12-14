@@ -153,7 +153,7 @@ test('cross-gallery navigation ignores delayed loads and retains unsaved changes
 		await page.evaluate(id => { location.hash = `gallery/${id}/review` }, b.id)
 		await expect(page).toHaveURL(new RegExp(`#gallery/${a.id}/settings$`))
 		await expect(page.getByRole('textbox', { name: 'Gallery title', exact: true })).toHaveValue(`${a.title} unsaved`)
-		await expect(page.getByText(/Your last change could not be saved, so you stayed on this gallery/)).toBeVisible()
+		await expect(page.getByText(/^Your last change could not be saved, so you stayed on this gallery/)).toBeVisible()
 		await page.unrouteAll({ behavior: 'wait' })
 		await page.getByRole('textbox', { name: 'Gallery title', exact: true }).fill(a.title)
 		await page.evaluate(id => { location.hash = `gallery/${id}/overview` }, b.id)

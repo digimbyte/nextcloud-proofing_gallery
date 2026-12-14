@@ -14,6 +14,7 @@ final class CollaborationRepository {
 	private const ANNOTATION_COORDINATE_SCALE = 10000;
 	private const COLLABORATION_EVENT_TYPES = [
 		'like.changed', 'color.changed', 'comment.created', 'comment.updated', 'comment.deleted',
+		'comment.resolved', 'comment.restored',
 		'rating.changed', 'selection.created', 'selection.updated', 'selection.deleted',
 		'collaboration.reset',
 	];

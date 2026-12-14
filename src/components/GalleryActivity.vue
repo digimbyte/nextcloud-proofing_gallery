@@ -132,6 +132,8 @@ function eventLabel(event: GalleryActivity): string {
 		'comment.created': t('proofing_gallery', 'Comment added'),
 		'comment.updated': t('proofing_gallery', 'Comment edited'),
 		'comment.deleted': t('proofing_gallery', 'Comment deleted'),
+		'comment.resolved': t('proofing_gallery', 'Conversation resolved'),
+		'comment.restored': t('proofing_gallery', 'Conversation restored'),
 		'rating.changed': t('proofing_gallery', 'Rated a photo'),
 		'review.submitted': t('proofing_gallery', 'Review submitted'),
 		'selection.updated': t('proofing_gallery', 'Selection changed'),

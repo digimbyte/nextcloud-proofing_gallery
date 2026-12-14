@@ -42,6 +42,7 @@ final class CollaborationController extends ResolvedPublicShareController {
 		private \OCA\ProofingGallery\Service\FeedbackPolicyService $feedback,
 		private \OCA\ProofingGallery\Service\ShareAuditService $shareAudit,
 		private AuthenticatedCollaborationSession $authenticated,
+		private \OCA\ProofingGallery\Service\PinThreadService $threads,
 	) {
 		parent::__construct($request, $session, $contextResolver);
 	}
@@ -159,6 +160,15 @@ final class CollaborationController extends ResolvedPublicShareController {
 			$this->collaboration->updateComment($this->resolvedGallery(), $actor, $commentId, $body);
 			return [];
 		});
+	}
+
+	#[PublicPage]
+	#[NoCSRFRequired]
+	#[AnonRateLimit(limit: 240, period: 3600)]
+	#[FrontpageRoute(verb: 'PUT', url: '/public/{token}/collaboration/media/{fileId}/threads/{threadId}/resolution')]
+	public function resolution(int $fileId, int $threadId, bool $resolved): JSONResponse {
+		if (!$this->allowsFile($fileId)) return new JSONResponse(['message' => 'Media not found'], Http::STATUS_NOT_FOUND);
+		return $this->mutation('annotations', fn (CollaborationActor $actor): array => $this->threads->setResolution($this->resolvedGallery(), $actor, $fileId, $threadId, $resolved, $this->publicContext()));
 	}
 
 	/** @param list<int> $fileIds */

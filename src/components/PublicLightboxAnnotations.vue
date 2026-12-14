@@ -4,7 +4,7 @@ import { computed, nextTick, ref, watch } from 'vue'
 
 import { ANNOTATION_COORDINATE_SCALE } from '../domain/collaboration.ts'
 import type { NormalizedAnnotation } from '../domain/collaboration.ts'
-import { annotationThreadKey } from '../domain/lightboxReview.ts'
+import { annotationNumbersByComment, annotationThreadKey } from '../domain/lightboxReview.ts'
 import type { ScreenPoint } from '../domain/lightboxReview.ts'
 import type { CollaborationState } from '../publicTypes.ts'
 
@@ -33,6 +33,8 @@ const emit = defineEmits<{
 const textarea = ref<HTMLTextAreaElement | null>(null)
 const composer = ref<HTMLFormElement | null>(null)
 const composerSize = ref({ width: 340, height: 260 })
+const annotationNumbers = computed(() => annotationNumbersByComment(props.comments))
+const nextPinNumber = computed(() => Math.max(0, ...[...annotationNumbers.value.values()].flat()) + 1)
 const markers = computed(() => {
 	const result: Array<{
 		comment: CollaborationState['comments'][number]
@@ -46,7 +48,8 @@ const markers = computed(() => {
 			const threadKey = annotationThreadKey(comment)
 			if (seen.has(threadKey)) continue
 			seen.add(threadKey)
-			result.push({ comment, annotation, number: result.length + 1, threadKey })
+			if (typeof comment.resolvedAt === 'number') continue
+			result.push({ comment, annotation, number: annotationNumbers.value.get(comment.id)?.[0] ?? 0, threadKey })
 		}
 	}
 	return result
@@ -133,7 +136,7 @@ function onComposerKeydown(event: KeyboardEvent) {
 			class="annotation-marker annotation-marker--draft"
 			:style="markerStyle(draft)"
 			aria-hidden="true">
-			{{ markers.length + 1 }}
+			{{ nextPinNumber }}
 		</i>
 	</Teleport>
 
@@ -147,8 +150,8 @@ function onComposerKeydown(event: KeyboardEvent) {
 		@submit.prevent="emit('submit')"
 		@keydown="onComposerKeydown">
 		<header class="annotation-composer__header">
-			<b>{{ markers.length + 1 }}</b>
-			<strong>{{ t('proofing_gallery', 'Note {number}', { number: markers.length + 1 }) }}</strong>
+			<b>{{ nextPinNumber }}</b>
+			<strong>{{ t('proofing_gallery', 'Note {number}', { number: nextPinNumber }) }}</strong>
 		</header>
 		<textarea ref="textarea"
 			:value="body"

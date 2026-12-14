@@ -38,6 +38,7 @@ final class CollaborationService {
 		private GuestRatingService $guestRatings,
 		private CsvEncoder $csv,
 		private FeedbackPolicyService $feedback,
+		private PinThreadService $threads,
 	) {
 	}
 
@@ -130,7 +131,7 @@ final class CollaborationService {
 			'likes' => $likes,
 			'colors' => $colors,
 			'colorStates' => $colorStates,
-			'comments' => $this->presentComments($comments, $actor),
+			'comments' => $this->threads->decorate($gallery, $this->presentComments($comments, $actor), $actor),
 			'selections' => $this->presentSelections($selections, $actor),
 			'events' => $events,
 			'cursor' => $nextCursor,
@@ -161,7 +162,7 @@ final class CollaborationService {
 	 *
 	 * @return array{items: list<array<string, mixed>>, total: int, nextCursor: ?string}
 	 */
-	public function ownerCommentPage(Gallery $gallery, int $limit, ?string $cursor, ScopedCursorCodec $cursors, ?int $fileId = null): array {
+	public function ownerCommentPage(Gallery $gallery, int $limit, ?string $cursor, ScopedCursorCodec $cursors, ?int $fileId = null, ?CollaborationActor $threadViewer = null): array {
 		$limit = max(1, min(100, $limit));
 		$scope = 'owner-comments:' . $gallery->getId() . ($fileId === null ? '' : ':file:' . $fileId);
 		$rows = $this->repository->ownerCommentPage($gallery->getId(), $cursors->decode($cursor, $scope), $limit + 1, $fileId);
@@ -178,7 +179,7 @@ final class CollaborationService {
 			'annotated' => (bool)$row['annotated'],
 		], $rows);
 		$last = $rows === [] ? null : $rows[array_key_last($rows)];
-		return ['items' => $items, 'total' => $this->repository->ownerCommentCount($gallery->getId(), $fileId), 'nextCursor' => $hasMore && $last !== null ? $cursors->encode($scope, (int)$last['id']) : null];
+		return ['items' => $this->threads->decorate($gallery, $items, $threadViewer, true), 'total' => $this->repository->ownerCommentCount($gallery->getId(), $fileId), 'nextCursor' => $hasMore && $last !== null ? $cursors->encode($scope, (int)$last['id']) : null];
 	}
 
 	public function toggleLike(Gallery $gallery, CollaborationActor $actor, int $fileId): bool {
@@ -246,7 +247,7 @@ final class CollaborationService {
 			$settings = $this->assertCommentingEnabled($gallery);
 			if ($parentId !== null) {
 				$scope = $settings->review->visibility === FeedbackVisibility::Private ? $this->actorScope($actor) : CollaborationReadScope::all();
-				$annotation = $this->repository->threadAnnotation($gallery->getId(), $fileId, $parentId, $scope);
+				$annotation = $this->threads->replyAnnotation($gallery->getId(), $fileId, $parentId, $scope);
 			}
 			if ($annotation !== null) $this->capabilities->assertFeature('annotations');
 			$this->resolveMedia($gallery, $fileId);
@@ -273,6 +274,7 @@ final class CollaborationService {
 		$this->atomic(function () use ($gallery, $actor, $commentId): void {
 			$this->assertCommentingEnabled($gallery);
 			$fileId = $this->ownedCommentFileId($gallery, $actor, $commentId);
+			$this->threads->assertWritable($gallery->getId(), $commentId);
 			if (!$this->repository->deleteComment($gallery->getId(), $actor->guestId(), $actor->userUid(), $commentId, $this->clock->getTime())) {
 				throw new InvalidArgumentException('Comment cannot be deleted');
 			}
@@ -290,6 +292,7 @@ final class CollaborationService {
 		$this->atomic(function () use ($gallery, $actor, $commentId, $body): void {
 			$this->assertCommentingEnabled($gallery);
 			$fileId = $this->ownedCommentFileId($gallery, $actor, $commentId);
+			$this->threads->assertWritable($gallery->getId(), $commentId);
 			$body = trim($body);
 			if ($body === '' || mb_strlen($body) > 5000) {
 				throw new InvalidArgumentException('Comment must contain between 1 and 5000 characters');

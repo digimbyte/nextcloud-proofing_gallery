@@ -102,6 +102,8 @@ export interface CollaborationState {
 		author: string
 		mine: boolean
 		createdAt: number
+		resolvedAt?: number | null
+		canResolve?: boolean
 		deletedAt: number | null
 		annotations: Array<{ x: number; y: number; width: number; height: number }>
 	}>

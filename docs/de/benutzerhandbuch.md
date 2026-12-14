@@ -491,6 +491,18 @@ Kundenbewertungen bleiben von der Eigentümer-Sichtung getrennt. Berechtigte
 Personen können Zusammenfassungen prüfen und eine Übernahme ausdrücklich in
 einer Vorschau bestätigen. XMP wird dadurch nie automatisch verändert.
 
+Mit **Als erledigt markieren** wird eine Pin-Unterhaltung beendet, ohne
+Nachrichten zu löschen oder Freigaben, Ablehnungen, Bewertungen oder
+Prüfentscheidungen zu ändern. Der Pin wird ausgeblendet; die Unterhaltung bleibt
+im eingeklappten Bereich **Erledigt** unter den aktiven Pins lesbar.
+**Wiederherstellen** zeigt denselben Pin mit seiner ursprünglichen Nummer wieder
+an und erlaubt neue Antworten, Änderungen und Löschungen. Galerieinhaber,
+Editor-Manager und der ursprüngliche Pin-Autor können diese Aktionen innerhalb
+der bestehenden Kommentar- und Sichtbarkeitsregeln verwenden. Inhaber finden sie
+auch unter **Kundenergebnisse → Kundenkommentare** im Studio.
+Erledigte Unterhaltungen und ihre Antworten zählen nicht zu den aktiven
+Kommentaren. Nach dem Wiederherstellen werden sie wieder mitgezählt.
+
 ## Prüfrunden und Nextcloud-Nachverfolgung
 
 Jeder aktive Kundenlink kann Mindestanzahl, Höchstanzahl und Frist der Galerie

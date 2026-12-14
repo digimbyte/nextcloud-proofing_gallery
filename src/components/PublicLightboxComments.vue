@@ -13,6 +13,7 @@ const props = defineProps<{
 	selectedCommentId: number | null
 	editingCommentId: number | null
 	editingCommentBody: string
+	readOnly?: boolean
 }>()
 const emit = defineEmits<{
 	'update:editing-comment-body': [value: string]
@@ -60,7 +61,7 @@ function authorName(author: string): string {
 				<div>
 					<span class="comment-list__identity">
 						<strong>{{ authorName(comment.author) }}</strong>
-						<span v-if="comment.mine && comment.deletedAt === null && editingCommentId !== comment.id" class="comment-actions">
+						<span v-if="!readOnly && typeof comment.resolvedAt !== 'number' && comment.mine && comment.deletedAt === null && editingCommentId !== comment.id" class="comment-actions">
 							<button type="button"
 								:aria-label="t('proofing_gallery', 'Edit')"
 								:title="t('proofing_gallery', 'Edit')"
@@ -80,7 +81,7 @@ function authorName(author: string): string {
 					</small>
 				</div>
 			</header>
-			<form v-if="editingCommentId === comment.id" class="comment-edit" @submit.prevent="emit('save', comment.id)">
+			<form v-if="!readOnly && typeof comment.resolvedAt !== 'number' && editingCommentId === comment.id" class="comment-edit" @submit.prevent="emit('save', comment.id)">
 				<textarea v-model="editingBody" required maxlength="5000" />
 				<button type="submit">
 					{{ t('proofing_gallery', 'Save') }}

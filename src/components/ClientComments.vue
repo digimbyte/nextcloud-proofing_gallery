@@ -6,7 +6,7 @@ import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
 import { computed, onMounted, ref } from 'vue'
 
 import { formatDateTime } from '../domain/dateFormat.ts'
-import { fetchOwnerComments, ownerPreviewUrl } from '../services/galleryApi.ts'
+import { fetchOwnerComments, ownerPreviewUrl, setOwnerPinResolution } from '../services/galleryApi.ts'
 import type { OwnerComment } from '../services/galleryApi.ts'
 
 const props = defineProps<{ galleryId: number }>()
@@ -17,6 +17,8 @@ const nextCursor = ref<string | null>(null)
 const loading = ref(true)
 const loadingMore = ref(false)
 const loadFailed = ref(false)
+const pendingThread = ref<number | null>(null)
+const resolutionError = ref('')
 
 /** Comments arrive newest first; each photo appears once, at the position of its newest comment, with its thread oldest first. */
 const photos = computed(() => {
@@ -30,6 +32,7 @@ const photos = computed(() => {
 })
 
 async function load(more = false) {
+	if (pendingThread.value !== null || loadingMore.value) return
 	if (more) loadingMore.value = true
 	else loading.value = true
 	try {
@@ -46,6 +49,19 @@ async function load(more = false) {
 	}
 }
 
+async function toggleResolution(comment: OwnerComment) {
+	if (!comment.canResolve || pendingThread.value !== null || loadingMore.value) return
+	const galleryId = props.galleryId
+	pendingThread.value = comment.threadId
+	resolutionError.value = ''
+	try {
+		const result = await setOwnerPinResolution(galleryId, comment.fileId, comment.threadId, typeof comment.resolvedAt !== 'number')
+		if (galleryId === props.galleryId) items.value = items.value.map(item => item.threadId === result.threadId ? { ...item, resolvedAt: result.resolvedAt } : item)
+	} catch {
+		if (galleryId === props.galleryId) resolutionError.value = t('proofing_gallery', 'The conversation could not be updated. Try again.')
+	} finally { pendingThread.value = null }
+}
+
 onMounted(() => load())
 </script>
 
@@ -59,6 +75,9 @@ onMounted(() => load())
 				{{ n('proofing_gallery', '%n comment, newest photo first', '%n comments, newest photo first', total) }}
 			</p>
 		</header>
+		<p v-if="resolutionError" class="client-comments__status" role="alert">
+			{{ resolutionError }}
+		</p>
 		<div v-if="loading" class="client-comments__status">
 			<NcLoadingIcon :size="24" :name="t('proofing_gallery', 'Loading comments')" />
 		</div>
@@ -90,6 +109,13 @@ onMounted(() => load())
 								<span v-if="comment.annotated" class="client-comments__spot">
 									<MapMarkerOutlineIcon :size="14" aria-hidden="true" />{{ t('proofing_gallery', 'Marked spot') }}
 								</span>
+								<span v-if="typeof comment.resolvedAt === 'number'">{{ t('proofing_gallery', 'Resolved') }}</span>
+								<NcButton v-if="comment.canResolve && photo.comments.find(item => item.threadId === comment.threadId)?.id === comment.id"
+									variant="tertiary"
+									:disabled="pendingThread !== null || loadingMore"
+									@click="toggleResolution(comment)">
+									{{ typeof comment.resolvedAt === 'number' ? t('proofing_gallery', 'Restore') : t('proofing_gallery', 'Resolve') }}
+								</NcButton>
 							</p>
 							<p class="client-comments__body">
 								{{ comment.body }}
@@ -99,7 +125,7 @@ onMounted(() => load())
 				</div>
 			</li>
 		</ul>
-		<NcButton v-if="nextCursor && !loading" :disabled="loadingMore" @click="load(true)">
+		<NcButton v-if="nextCursor && !loading" :disabled="loadingMore || pendingThread !== null" @click="load(true)">
 			{{ t('proofing_gallery', 'Show older comments') }}
 		</NcButton>
 	</section>

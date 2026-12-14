@@ -101,6 +101,12 @@ werden nicht neu zugeordnet. Eine folgende Migration ergänzt eine optionale
 Empfänger-UID für Ereignisse, getrennt vom auslösenden Eigentümer. Schließe das
 normale Datenbank-Upgrade ab, bevor der neue Anwendungscode bereitgestellt wird.
 
+Punkt-Unterhaltungen können mit den bestehenden Anmerkungsrechten als erledigt
+markiert und wiederhergestellt werden. Der Zeitpunkt wird am ursprünglichen
+Wurzelkommentar gespeichert; Nachrichten und Koordinaten bleiben erhalten.
+Bewertungen und Entscheidungen ändern sich nicht. Das Datenbank-Upgrade ergänzt
+das optionale Feld und lässt bestehende Unterhaltungen offen.
+
 Prüfe Freigabe-, Mail- und Gruppenrichtlinien vor der Einführung. Aktiviere
 Gast-Downloads und -Uploads nur bei Bedarf. Richte Grenzen nach PHP, Proxy,
 Speicher und Worker-Kapazität aus, nicht nach Browservalidierung.

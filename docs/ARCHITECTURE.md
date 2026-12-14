@@ -219,3 +219,14 @@ and stale integration state in bounded batches. Event release waves use a
 separate bounded queue and remain resumable across cron runs; recipient-level
 failures are recorded for retry without repeating successful links. Upload
 activity is also exposed through the native Nextcloud Activity provider.
+
+## Pin conversation resolution
+
+An annotated root comment stores its conversation's nullable `resolved_at` value;
+replies derive resolution and permission from that root. Resolve/Restore uses
+existing actor ownership, gallery management permissions, effective annotation
+policy and media/private visibility. Resolution and message mutations lock the
+same root, and a reply target is authorized before its resolution is observed.
+Resolved threads preserve messages, coordinates, numbers and review decisions.
+Studio actions extend the existing Client comments page; its pagination and
+photo grouping remain unchanged.

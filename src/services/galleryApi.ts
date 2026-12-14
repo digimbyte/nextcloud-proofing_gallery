@@ -432,10 +432,17 @@ export interface OwnerComment {
 	author: string
 	createdAt: number
 	annotated: boolean
+	resolvedAt?: number | null
+	canResolve?: boolean
 }
 
 export async function fetchOwnerComments(id: number, cursor: string | null = null, fileId?: number): Promise<{ items: OwnerComment[]; total: number; nextCursor: string | null }> {
 	const { data } = await axios.get<{ items: OwnerComment[]; total: number; nextCursor: string | null }>(`${galleriesUrl}/${id}/comments`, { params: { limit: 50, cursor, fileId } })
+	return data
+}
+
+export async function setOwnerPinResolution(galleryId: number, fileId: number, threadId: number, resolved: boolean): Promise<{ threadId: number; resolvedAt: number | null }> {
+	const { data } = await axios.put<{ threadId: number; resolvedAt: number | null }>(`${galleriesUrl}/${galleryId}/media/${fileId}/threads/${threadId}/resolution`, { resolved })
 	return data
 }
 

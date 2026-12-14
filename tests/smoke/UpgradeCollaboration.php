@@ -45,13 +45,13 @@ $values = $rows('proofing_feedback');
 if (count($values) !== 1 || $values[0]['value'] !== 'new') throw new RuntimeException('Upgrade did not retain greatest-ID account feedback');
 $comments = $rows('proofing_comments');
 $annotations = $rows('proofing_annotations');
-if (count($comments) !== 1 || $comments[0]['body'] !== 'Historical guest pin' || (int)$comments[0]['guest_id'] !== 424242 || $comments[0]['actor_uid'] !== null
+if (count($comments) !== 1 || $comments[0]['body'] !== 'Historical guest pin' || (int)$comments[0]['guest_id'] !== 424242 || $comments[0]['actor_uid'] !== null || $comments[0]['resolved_at'] !== null
 	|| count($annotations) !== 1 || (int)$annotations[0]['x'] !== 6700 || (int)$annotations[0]['y'] !== 4200) {
-	throw new RuntimeException('Upgrade changed historical guest authorship or coordinates');
+	throw new RuntimeException('Upgrade changed historical guest authorship, coordinates or open conversation state');
 }
 $qb = $db->getQueryBuilder();
 $versions = $qb->select('version')->from('migrations')->where($qb->expr()->eq('app', $qb->createNamedParameter('proofing_gallery')))->executeQuery()->fetchAllAssociative();
-foreach (['000130Date20260903', '000140Date20260908'] as $version) {
+foreach (['000130Date20260903', '000140Date20260908', '000155Date20261212'] as $version) {
 	if (!in_array($version, array_column($versions, 'version'), true)) throw new RuntimeException('Missing collaboration migration: ' . $version);
 }
 foreach (['proofing_guest_ratings' => 'actor_uid', 'proofing_review_rounds' => 'submitted_by_actor_uid', 'proofing_events' => 'recipient_uid'] as $table => $column) {
@@ -69,4 +69,4 @@ try {
 	$db->rollBack();
 }
 if (!$rejected) throw new RuntimeException('Account feedback uniqueness not enforced');
-echo "Collaboration upgrade preserves guests, deduplicates accounts and installs both migrations.\n";
+echo "Collaboration upgrade preserves guests and open pins, deduplicates accounts and installs required migrations.\n";

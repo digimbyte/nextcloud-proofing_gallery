@@ -47,7 +47,8 @@ export function inheritedFeedback(settings: GallerySettings): FeedbackPermission
 	return Object.fromEntries(feedbackFeatures.map(feature => [feature, feature === 'annotations' ? settings.review.annotations && settings.review.comments : settings.review[feature]])) as FeedbackPermissions
 }
 
-export function publicFeedbackError(status: number): string {
+export function publicFeedbackError(status: number, code?: string): string {
+	if (code === 'thread_resolved') return t('proofing_gallery', 'Restore this conversation before changing its messages.')
 	return status === 403
 		? t('proofing_gallery', 'This feedback is no longer available for this link. Check the updated review options.')
 		: t('proofing_gallery', 'The review change could not be saved.')

@@ -94,8 +94,8 @@ export function usePublicCollaboration(options: {
 				if (response.status === 401 || payload.code === 'invalid_nonce') {
 					if (!deferredMutation.isCompleting()) return deferredMutation.defer(path, method, body)
 				}
-				if (response.status === 403) await options.reloadPage()
-				collaborationError.value = publicFeedbackError(response.status)
+				if (response.status === 403) await (payload.code === 'thread_resolved' ? loadCollaboration() : options.reloadPage())
+				collaborationError.value = publicFeedbackError(response.status, payload.code)
 				return false
 			}
 			await loadCollaboration()

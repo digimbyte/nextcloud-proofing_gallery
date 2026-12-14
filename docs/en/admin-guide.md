@@ -98,6 +98,11 @@ not reassigned. A subsequent migration adds a nullable event recipient UID so
 owner attribution remains distinct from private account delivery. Complete the
 normal database upgrade before serving the new application code.
 
+Pin conversations can be resolved and restored under the existing annotation
+permissions. Resolution stores a timestamp on the original root comment and
+retains its messages and coordinates; it does not change ratings or decisions.
+The database upgrade adds this nullable field, leaving existing threads open.
+
 Review public-link, mail, and group policy before onboarding users. Keep guest
 downloads and uploads disabled unless required. Set limits according to PHP,
 proxy, storage, and worker capacity rather than relying on browser validation.

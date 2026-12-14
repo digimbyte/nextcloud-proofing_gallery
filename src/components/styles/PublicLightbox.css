@@ -207,6 +207,8 @@
 
 .lightbox-feedback__body { box-sizing: border-box; width: 100%; min-height: 100%; padding: 16px; }
 
+.conversation-status { margin: 0; padding: 12px 16px; border-top: 1px solid var(--ion-border-color); color: var(--ion-color-medium); font-size: 13px; }
+
 .annotation-reply-form { position: relative; z-index: 2; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 10px; padding: 12px 16px max(12px, env(safe-area-inset-bottom)); border-top: 1px solid var(--ion-border-color); background: color-mix(in srgb, var(--ion-background-color) 94%, transparent); box-shadow: 0 -12px 30px rgb(0 0 0 / 12%); }
 
 .annotation-reply-form textarea { box-sizing: border-box; width: 100%; min-width: 0; min-height: 72px; max-height: 160px; padding: 11px 13px; border: 1px solid var(--ion-border-color); border-radius: 12px; outline: none; background: var(--ion-color-light); color: var(--ion-text-color); font: inherit; line-height: 1.4; resize: vertical; }

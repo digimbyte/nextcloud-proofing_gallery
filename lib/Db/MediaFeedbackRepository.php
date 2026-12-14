@@ -40,12 +40,14 @@ class MediaFeedbackRepository {
 		foreach (QueryResult::rows($selections->executeQuery()) as $row) $result[(int)$row['file_id']]['selections'] = (int)$row['item_count'];
 
 		$comments = $this->db->getQueryBuilder();
-		$comments->select('file_id')->selectAlias($comments->func()->count('id'), 'item_count')
-			->from('proofing_comments')
-			->where($comments->expr()->eq('gallery_id', $comments->createNamedParameter($galleryId, IQueryBuilder::PARAM_INT)))
-			->andWhere($comments->expr()->isNull('deleted_at'))
-			->andWhere($comments->expr()->in('file_id', $comments->createNamedParameter($fileIds, IQueryBuilder::PARAM_INT_ARRAY)))
-			->groupBy('file_id');
+		$comments->select('c.file_id')->selectAlias($comments->func()->count('c.id'), 'item_count')
+			->from('proofing_comments', 'c')
+			->leftJoin('c', 'proofing_comments', 'root', $comments->expr()->eq('root.id', $comments->createFunction('COALESCE(c.parent_id, c.id)')))
+			->where($comments->expr()->eq('c.gallery_id', $comments->createNamedParameter($galleryId, IQueryBuilder::PARAM_INT)))
+			->andWhere($comments->expr()->isNull('c.deleted_at'))
+			->andWhere($comments->expr()->isNull('root.resolved_at'))
+			->andWhere($comments->expr()->in('c.file_id', $comments->createNamedParameter($fileIds, IQueryBuilder::PARAM_INT_ARRAY)))
+			->groupBy('c.file_id');
 		foreach (QueryResult::rows($comments->executeQuery()) as $row) $result[(int)$row['file_id']]['comments'] = (int)$row['item_count'];
 
 		return $result;

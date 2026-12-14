@@ -66,7 +66,8 @@ final class GalleryWorkflowController extends Controller {
 	public function commentPage(int $id, int $limit = 50, ?string $cursor = null, ?int $fileId = null): DataResponse {
 		try {
 			$gallery = $this->galleries->get($this->userId(), $id);
-			$page = $this->collaboration->ownerCommentPage($gallery, $limit, $cursor, $this->cursors, $fileId !== null && $fileId > 0 ? $fileId : null);
+			$user = $this->userSession->getUser();
+			$page = $this->collaboration->ownerCommentPage($gallery, $limit, $cursor, $this->cursors, $fileId !== null && $fileId > 0 ? $fileId : null, $user === null ? null : \OCA\ProofingGallery\Domain\CollaborationActor::user($user));
 			$fileIds = array_values(array_unique(array_map(static fn (array $item): int => $item['fileId'], $page['items'])));
 			$names = $this->mediaIndex->names($gallery->getId(), $fileIds);
 			// Galleries that were never indexed still name their photos; a page holds at most 100 files.

@@ -36,7 +36,7 @@ final class PublicCollaborationProjection {
 			? array_values(array_filter($state['comments'], fn (array $comment): bool => $allows((int)$comment['fileId'])))
 			: [];
 		if (!$features['annotations']) {
-			foreach ($state['comments'] as &$comment) $comment['annotations'] = [];
+			foreach ($state['comments'] as &$comment) { $comment['annotations'] = []; $comment['canResolve'] = false; }
 			unset($comment);
 		}
 		$state['selections'] = $features['selections'] ? array_values(array_filter(array_map(function (array $selection) use ($allows): array {

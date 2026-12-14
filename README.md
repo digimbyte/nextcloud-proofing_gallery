@@ -99,6 +99,8 @@ Overview, Photos, Cull, Design, Share, Review, Team, Automation, Privacy and His
   CSV/plain-text exports
 - Separate general comments and expandable pin conversations, with panels beside
   the selected detail, color-labelled review states, and account-aware authorship
+- Resolve/Restore for pin conversations: hide finished pins while retaining their
+  messages and original numbers, then restore them to continue
 - Private per-client star ratings and decisions, owner-side aggregates, and an
   explicit preview-before-promotion workflow that never writes XMP implicitly
 - A field-selectable, privacy-bounded UTF-8 CSV export composer with preview and

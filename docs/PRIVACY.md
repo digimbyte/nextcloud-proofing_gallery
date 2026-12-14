@@ -12,6 +12,9 @@ tracking pixels, or external media services.
   folder assignments, release-wave status, and scoped link history
 - likes, color states, comments, normalized point annotations, selections, and
   private per-client star ratings and pick/reject decisions
+- per-viewer read receipts for individual comments (gallery, file and comment IDs,
+  a pseudonymous viewer key, and the guest ID or Nextcloud account UID); no
+  reading timestamp or browsing history is recorded
 - pending upload metadata and temporary chunks
 - locally extracted EXIF/IPTC technical and descriptive metadata, plus optional
   XMP sidecars stored beside originals
@@ -55,6 +58,11 @@ Public galleries receive no metadata fields unless the owner selects them for
 that gallery. The public allowlist excludes GPS coordinates, keywords, ratings,
 and workflow labels even if those values exist in Files or an XMP sidecar.
 
+Read receipts support personal unread badges in collaboration galleries. Only
+messages actually displayed in an open conversation are acknowledged. Fetching
+comments alone never marks them read. Public gallery responses expose no list of readers or individual receipt rows.
+Anonymous viewers receive counts without personal read state.
+
 ## Visibility and retention
 
 Private proofing exposes an author's feedback only to that guest or account and gallery
@@ -72,13 +80,13 @@ The source folder is deleted only when the owner opts in, and then goes to the
 owner's Nextcloud trash, where the server's trash retention applies.
 
 Guest identities expire after 30 days unless renewed by product behavior.
-Scheduled cleanup removes expired identities, abandoned chunks, stale derived
+Scheduled cleanup removes expired identities and their comment read receipts, abandoned chunks, stale derived
 previews, and old internal activity in bounded batches. Owners can revoke the
 public share at any time. Server administrators remain responsible for backups,
 logs, database retention, and legal deletion requests.
 
 An identified guest can download a machine-readable NDJSON copy of their own
-identity and contributions and can erase those records from the gallery. The
+identity, contributions and comment read receipts and can erase those records from the gallery. The
 mutation requires both the guest cookie and its independent nonce. Gallery
 exports omit session hashes, nonces, public-link and verification tokens,
 unsubscribe tokens, encrypted email ciphertext, and Live Push secret hashes.

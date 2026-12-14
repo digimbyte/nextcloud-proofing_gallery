@@ -210,6 +210,35 @@ final class CollectionService {
 		return $this->folders->resolveMedia($source->getOwnerUid(), $source->getFolderId(), $fileId);
 	}
 
+	/** Group membership checks by source and resolve through the public Files API.
+	 * @param list<int> $fileIds
+	 * @return array<int, File> */
+	public function resolveMediaMany(Gallery $collection, array $fileIds): array {
+		$this->assertCollection($collection);
+		if ($fileIds === []) return [];
+		$requested = array_fill_keys($fileIds, true);
+		$groups = [];
+		foreach ($this->rows((int)$collection->getId()) as $row) {
+			if (isset($requested[(int)$row['file_id']])) $groups[(int)$row['source_gallery_id']][] = (int)$row['file_id'];
+		}
+		$files = [];
+		$mediaTypes = new MediaTypePolicy();
+		foreach ($groups as $sourceId => $ids) {
+			try {
+				$source = $this->ownedFolderGallery($collection, $sourceId);
+				$folder = $this->folders->resolveFolder($source->getOwnerUid(), $source->getFolderId());
+				foreach (array_unique($ids) as $fileId) {
+					foreach ($folder->getById($fileId) as $node) {
+						if ($node instanceof File && $mediaTypes->visibleFile($folder, $node)) $files[(int)$node->getId()] = $node;
+					}
+				}
+			} catch (DoesNotExistException|FolderAccessException|\OCP\Files\NotFoundException|InvalidArgumentException) {
+				// Stale, foreign or unreadable source galleries cannot grant collection access.
+			}
+		}
+		return $files;
+	}
+
 	public function downloadPath(Gallery $collection, File $file): string {
 		$sourceId = $this->repository->sourceGalleryId($collection->getId(), $file->getId());
 		if ($sourceId === null) {

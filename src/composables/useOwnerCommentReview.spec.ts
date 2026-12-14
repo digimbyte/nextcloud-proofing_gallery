@@ -1,14 +1,14 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { defineComponent, ref } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { fetchOwnerImageComments, setOwnerPinResolution } from '../services/galleryApi.ts'
+import { fetchOwnerCommentBadges, fetchOwnerImageComments, markOwnerCommentsRead, setOwnerPinResolution } from '../services/galleryApi.ts'
 import type { OwnerImageComments } from '../services/galleryApi.ts'
 import type { Gallery, MediaItem } from '../types.ts'
 import { useOwnerCommentReview } from './useOwnerCommentReview.ts'
 
 vi.mock('@nextcloud/dialogs', () => ({ showError: vi.fn() }))
 vi.mock('@nextcloud/l10n', () => ({ t: (_app: string, text: string) => text }))
-vi.mock('../services/galleryApi.ts', () => ({ fetchOwnerImageComments: vi.fn(), setOwnerPinResolution: vi.fn() }))
+vi.mock('../services/galleryApi.ts', () => ({ fetchOwnerImageComments: vi.fn(), setOwnerPinResolution: vi.fn(), fetchOwnerCommentBadges: vi.fn(), markOwnerCommentsRead: vi.fn() }))
 
 function comments(fileId = 10, resolvedAt: number | null = null): OwnerImageComments {
 	return {
@@ -33,6 +33,8 @@ function fixture() {
 
 beforeEach(() => {
 	vi.resetAllMocks()
+	vi.mocked(fetchOwnerCommentBadges).mockResolvedValue({})
+	vi.mocked(markOwnerCommentsRead).mockResolvedValue(true)
 	vi.mocked(fetchOwnerImageComments).mockResolvedValue(comments())
 	vi.mocked(setOwnerPinResolution).mockResolvedValue({ threadId: 1, resolvedAt: 123 })
 })
@@ -256,5 +258,24 @@ it('keeps a committed root state when the next page contains only another thread
 	await writing
 	await paging
 	expect(review.state.value?.comments.map(comment => comment.resolvedAt)).toEqual([123, null])
+	wrapper.unmount()
+})
+
+it('refreshes badge state without acknowledging fetched comments or replacing loaded history', async () => {
+	vi.mocked(fetchOwnerCommentBadges).mockResolvedValue({ 10: { count: 2, hasUnread: true } })
+	const { review, image, wrapper } = fixture()
+	vi.mocked(fetchOwnerImageComments).mockResolvedValueOnce({ ...comments(), nextCursor: 'next' })
+	await review.openImage(image)
+	vi.mocked(fetchOwnerImageComments).mockResolvedValueOnce({ ...comments(), comments: [{ ...comments().comments[0]!, id: 2 }] })
+	await review.loadMore()
+	await flushPromises()
+	expect(review.badges.value[10]?.hasUnread).toBe(true)
+	expect(markOwnerCommentsRead).not.toHaveBeenCalled()
+	vi.mocked(fetchOwnerCommentBadges).mockResolvedValue({ 10: { count: 2, hasUnread: false } })
+	document.dispatchEvent(new Event('visibilitychange'))
+	await flushPromises()
+	expect(review.badges.value[10]?.hasUnread).toBe(false)
+	expect(review.state.value?.comments.map(comment => comment.id)).toEqual([1, 2])
+	expect(fetchOwnerImageComments).toHaveBeenCalledTimes(2)
 	wrapper.unmount()
 })

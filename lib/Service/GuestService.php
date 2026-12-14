@@ -88,7 +88,7 @@ final class GuestService {
 	}
 
 	public function delete(Guest $guest): void {
-		$this->guests->delete($guest);
+		$this->guests->deleteWithCommentReads($guest);
 	}
 
 	public function purgeExpired(int $limit = 1000): int {

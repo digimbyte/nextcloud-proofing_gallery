@@ -7,16 +7,20 @@ import { publicFeedbackError } from '../domain/feedbackPermissions.ts'
 import { usePublicCollaborationState } from './usePublicCollaborationState.ts'
 import { useDeferredMutation } from './useDeferredMutation.ts'
 import { resumeGuestSession, useGuestRequest } from './useGuestRequest.ts'
+import { usePublicCommentReview } from './usePublicCommentReview.ts'
 import { usePublicCollaborationIdentity } from './usePublicCollaborationIdentity.ts'
 
-export function usePublicCollaboration(options: {
+interface PublicCollaborationOptions {
 	token: string
 	enabled: boolean
 	settings: Ref<GallerySettings>
 	mediaItems: Ref<MediaItem[]>
+	badgeItems?: Ref<MediaItem[]>
 	endpoint(path: string): string
 	reloadPage(): Promise<void>
-}) {
+}
+
+export function usePublicCollaboration(options: PublicCollaborationOptions) {
 	let disposed = false
 	const { guest, collaboration, hydratedIds: collaborationHydratedIds, nonce, restoreIdentity, clearIdentity } = usePublicCollaborationIdentity(options.token, options.enabled)
 	const joining = ref(false)
@@ -69,7 +73,12 @@ export function usePublicCollaboration(options: {
 		}
 	}
 
-	const { loadCollaboration, startCollaborationPolling } = usePublicCollaborationState({ enabled: options.enabled, settings: options.settings, mediaItems: options.mediaItems, nonce, state: collaboration, hydrated: collaborationHydratedIds, error: collaborationError, endpoint: options.endpoint })
+	const { badges: commentBadges, refreshBadges } = usePublicCommentReview({
+		items: options.badgeItems ?? options.mediaItems, nonce, request: requestAsGuest,
+		enabled: () => options.enabled && options.settings.value.mode === 'collaboration' && options.settings.value.review.comments,
+	})
+
+	const { loadCollaboration, startCollaborationPolling } = usePublicCollaborationState({ enabled: options.enabled, settings: options.settings, mediaItems: options.mediaItems, nonce, state: collaboration, hydrated: collaborationHydratedIds, error: collaborationError, endpoint: options.endpoint, onCommentsChanged: () => { void refreshBadges() } })
 
 	async function mutateCollaboration(path: string, method: 'POST' | 'PUT' | 'DELETE', body?: unknown) {
 		return options.enabled && !disposed ? deferredMutation.mutate(path, method, body) : false
@@ -116,5 +125,5 @@ export function usePublicCollaboration(options: {
 		disposed = true
 		deferredMutation.cancel()
 	})
-	return { guest, collaboration, nonce, requestAsGuest, clearIdentity, joining, collaborationError, guestDialogOpen, initializeCollaboration, loadCollaboration, joinCollaboration, mutateCollaboration, cancelPendingMutation }
+	return { guest, collaboration, commentBadges, nonce, requestAsGuest, clearIdentity, joining, collaborationError, guestDialogOpen, initializeCollaboration, loadCollaboration, joinCollaboration, mutateCollaboration, cancelPendingMutation }
 }

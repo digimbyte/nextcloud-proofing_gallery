@@ -89,7 +89,7 @@ for (const viewport of [{ width: 1280, height: 800 }, { width: 390, height: 844 
 			await page.getByRole('button', { name: 'Log in', exact: true }).click()
 			await page.waitForURL(url => !url.pathname.includes('/login'))
 			await page.goto(`/apps/proofing_gallery/#gallery/${galleryId}/photos`)
-			const thumbnail = page.getByRole('button', { name: 'Open detail.jpg', exact: true })
+			const thumbnail = page.getByRole('button', { name: /^Open detail\.jpg/ })
 			await thumbnail.scrollIntoViewIfNeeded()
 			await thumbnail.evaluate(async element => {
 				await document.fonts.ready

@@ -350,6 +350,7 @@ compose exec -T --user www-data "${service}" php /dev/stdin verify < "${repo_dir
 compose exec -T --user www-data "${service}" php /dev/stdin verify < "${repo_dir}/tests/smoke/UpgradeGalleryMediaCounts.php"
 compose exec -T --user www-data "${service}" php /dev/stdin verify < "${repo_dir}/tests/smoke/UpgradeShareAuditCounts.php"
 compose exec -T --user www-data "${service}" php /tmp/proofing-upgrade-agent-requests.php verify
+compose exec -T --user www-data "${service}" php /dev/stdin < "${repo_dir}/tests/smoke/CommentBadges.php"
 compose exec -T --user www-data "${service}" php /dev/stdin < "${repo_dir}/tests/smoke/UpgradeKiosk.php"
 compose cp "${repo_dir}/tests/smoke/UpgradeMediaSorting.php" "${service}:/tmp/proofing-upgrade-media-sorting.php"
 compose exec -T --user www-data "${service}" php /tmp/proofing-upgrade-media-sorting.php

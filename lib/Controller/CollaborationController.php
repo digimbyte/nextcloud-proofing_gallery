@@ -42,6 +42,7 @@ final class CollaborationController extends ResolvedPublicShareController {
 		private \OCA\ProofingGallery\Service\FeedbackPolicyService $feedback,
 		private \OCA\ProofingGallery\Service\ShareAuditService $shareAudit,
 		private AuthenticatedCollaborationSession $authenticated,
+		private \OCA\ProofingGallery\Service\CommentBadgeService $commentBadges,
 		private \OCA\ProofingGallery\Service\PinThreadService $threads,
 	) {
 		parent::__construct($request, $session, $contextResolver);
@@ -59,6 +60,33 @@ final class CollaborationController extends ResolvedPublicShareController {
 		}
 
 		return new JSONResponse($state);
+	}
+
+	#[PublicPage]
+	#[NoCSRFRequired]
+	#[AnonRateLimit(limit: 600, period: 3600)]
+	#[FrontpageRoute(verb: 'GET', url: '/public/{token}/collaboration/comment-badges')]
+	public function commentBadges(string $fileIds = ''): JSONResponse {
+		try {
+			$context = $this->publicContext();
+			$response = new JSONResponse(['items' => $this->commentBadges->summaries($context->gallery, $this->optionalActor(), \OCA\ProofingGallery\Service\CommentBadgeService::parseIds($fileIds), $context)]);
+			$response->addHeader('Cache-Control', 'private, no-store');
+			return $response;
+		} catch (InvalidArgumentException $exception) {
+			return new JSONResponse(['message' => $exception->getMessage()], Http::STATUS_UNPROCESSABLE_ENTITY);
+		}
+	}
+
+	#[PublicPage]
+	#[NoCSRFRequired]
+	#[AnonRateLimit(limit: 600, period: 3600)]
+	#[FrontpageRoute(verb: 'POST', url: '/public/{token}/collaboration/media/{fileId}/comments/read')]
+	public function readComments(int $fileId, string $commentIds = ''): JSONResponse {
+		if (!$this->allowsFile($fileId)) return new JSONResponse(['message' => 'Media not found'], Http::STATUS_NOT_FOUND);
+		return $this->mutation('comments', function (CollaborationActor $actor) use ($fileId, $commentIds): array {
+			$this->commentBadges->acknowledge($this->resolvedGallery(), $actor, $fileId, \OCA\ProofingGallery\Service\CommentBadgeService::parseIds($commentIds), $this->publicContext());
+			return [];
+		});
 	}
 
 	#[PublicPage]

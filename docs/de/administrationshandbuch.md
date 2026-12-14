@@ -369,6 +369,26 @@ Deaktivieren bewahrt Daten und beendet App-Zugriff. Exportiere vor Deinstallatio
 benötigte Auswahlen und kläre offene Uploads. Bei einem bekannt gewordenen Token
 ist das Widerrufen des öffentlichen Links die schnellste Sofortmaßnahme.
 
+## Lesebestätigungen für Kommentare
+
+Galerien im Zusammenarbeitsmodus speichern persönliche Lesebestätigungen für
+gelesene und ungelesene Kommentare. Jeder Eintrag verknüpft die Gast-ID oder
+Nextcloud-Konto-ID und einen pseudonymen Schlüssel mit Galerie-, Datei- und
+Kommentar-IDs. Ein Lesezeitpunkt wird nicht gespeichert. Erst die Anzeige einer
+Nachricht in einer geöffneten Unterhaltung bestätigt sie als gelesen; das
+bloße Laden der Kommentardaten genügt nicht.
+
+Nehmen Sie diese Verarbeitung und ihren Zweck in die Datenschutzhinweise der
+Instanz auf. Datenexport und Löschung durch Gäste umfassen Lesebestätigungen.
+Die Bereinigung abgelaufener Gastsitzungen, die Aufbewahrung und endgültige
+Löschung von Galerien sowie die Löschung von Medien und Konten entfernen die
+jeweiligen Einträge. Die geplante Bereinigung verwaister Daten entfernt auch
+Lesebestätigungen ohne zugehörige Galerie oder Kommentar. Galerieexporte und
+Löschvorschauen berücksichtigen diese
+Daten ebenfalls. Für Sicherungen gilt die Aufbewahrungsregel der Instanz.
+Kommentarabzeichen nutzen vorhandene Änderungsereignisse und ausdrückliche
+Seiten- oder Unterhaltungsaktionen; sie erhalten keinen eigenen Abfragetimer.
+
 ## Benutzermigration
 
 Über Nextclouds Benutzermigrations-Framework werden ordnerbasierte Galerien als

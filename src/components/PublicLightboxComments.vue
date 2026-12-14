@@ -48,6 +48,8 @@ function authorName(author: string): string {
 			:id="`point-comment-${comment.id}`"
 			:key="comment.id"
 			:data-comment-id="comment.id"
+			:data-comment-read-id="comment.deletedAt === null ? comment.id : undefined"
+			:data-comment-file-id="comment.fileId"
 			:class="{ 'comment-list__item--selected': isSelectedThread(comment.id), 'comment-list__item--mine': comment.mine }">
 			<header class="comment-list__header">
 				<button v-if="annotationNumbers.get(comment.id)?.[0] && !isSelectedThread(comment.id)"

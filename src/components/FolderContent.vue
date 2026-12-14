@@ -8,11 +8,14 @@ import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
 import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
 import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, toRef, watch } from 'vue'
+import type { ObjectDirective } from 'vue'
 import OwnerSortControl from './OwnerSortControl.vue'
 import GalleryActionsMenu from './GalleryActionsMenu.vue'
 import CheckCircleOutlineIcon from 'vue-material-design-icons/CheckCircleOutline.vue'
 import CloseIcon from 'vue-material-design-icons/Close.vue'
 import CommentOutlineIcon from 'vue-material-design-icons/CommentOutline.vue'
+import CommentBadge from './CommentBadge.vue'
+import { commentBadgeActionLabel } from '../domain/commentBadges.ts'
 import DotsHorizontalIcon from 'vue-material-design-icons/DotsHorizontal.vue'
 import FolderIcon from 'vue-material-design-icons/Folder.vue'
 import HeartOutlineIcon from 'vue-material-design-icons/HeartOutline.vue'
@@ -55,6 +58,29 @@ const { feedback, loadFeedback } = useOwnerMediaFeedback(() => props.gallery.id)
 const review = useOwnerCommentReview(toRef(props, 'gallery'), items, fileId => {
 	void loadFeedback([fileId], false, true)
 })
+const badgeOffsets = new WeakMap<HTMLElement, { observer: ResizeObserver; place(): void }>()
+const vCommentBadgeOffset: ObjectDirective<HTMLElement> = {
+	mounted(chips) {
+		const card = chips.closest<HTMLElement>('.file-card')
+		if (!card) return
+		const place = () => {
+			const badge = card.querySelector<HTMLElement>('.comment-badge')?.getBoundingClientRect()
+			const bar = chips.getBoundingClientRect()
+			const overlaps = badge && bar.left < badge.right && bar.right > badge.left
+			card.style.setProperty('--comment-badge-bottom', `${overlaps ? chips.offsetHeight + 12 : 8}px`)
+		}
+		const observer = new ResizeObserver(place)
+		observer.observe(card); observer.observe(chips)
+		badgeOffsets.set(chips, { observer, place })
+		place()
+	},
+	updated(chips) { badgeOffsets.get(chips)?.place() },
+	beforeUnmount(chips) {
+		badgeOffsets.get(chips)?.observer.disconnect()
+		badgeOffsets.delete(chips)
+		chips.closest<HTMLElement>('.file-card')?.style.removeProperty('--comment-badge-bottom')
+	},
+}
 const total = ref(0)
 const path = ref('')
 const search = ref('')
@@ -471,20 +497,22 @@ onBeforeUnmount(() => {
 			:aria-label="t('proofing_gallery', 'Gallery files')"
 			@load-more="load(items.length)">
 			<template #default="{ item }">
-				<article class="file-card">
+				<article class="file-card" :class="{ 'file-card--comments': (review.badges.value[item.id]?.count ?? 0) > 0 }">
 					<label v-if="!item.folder" class="file-card__select" :aria-label="t('proofing_gallery', 'Select {name}', { name: item.name })">
 						<input v-model="selectedIds" type="checkbox" :value="item.id">
 					</label>
 					<button v-if="item.folder"
 						class="file-card__preview file-card__folder"
+						:aria-label="commentBadgeActionLabel(t('proofing_gallery', 'Open folder'), review.badges.value[item.id], true)"
 						type="button"
 						@click="openFolder(item)">
 						<FolderIcon :size="40" /><span>{{ t('proofing_gallery', 'Open folder') }}</span>
+						<CommentBadge :summary="review.badges.value[item.id]" folder />
 					</button>
 					<button v-else
 						class="file-card__open"
 						type="button"
-						:aria-label="t('proofing_gallery', 'Open {name}', { name: item.name })"
+						:aria-label="commentBadgeActionLabel(t('proofing_gallery', 'Open {name}', { name: item.name }), review.badges.value[item.id])"
 						@click="openPhoto(item)">
 						<ProgressiveImage v-if="item.mimeType.startsWith('image/')"
 							class="file-card__preview"
@@ -493,16 +521,17 @@ onBeforeUnmount(() => {
 						<span v-else class="file-card__preview file-card__video">
 							<PlayIcon :size="28" /> <span>{{ t('proofing_gallery', 'Video') }}</span>
 						</span>
+						<CommentBadge :summary="review.badges.value[item.id]" />
 					</button>
 					<!-- The photo leads; its name shows on hover or focus, feedback stays visible as small badges. -->
 					<div class="file-card__meta" :class="{ 'file-card__meta--always': item.folder }">
 						<strong :title="item.folder ? item.name : `${item.name} · ${formatSize(item.size)}`"><span class="file-card__stem">{{ fileNameParts(item.name)[0] }}</span>{{ fileNameParts(item.name)[1] }}</strong>
 					</div>
-					<span v-if="feedback[item.id] && (feedback[item.id]!.likes || feedback[item.id]!.selections || feedback[item.id]!.comments)" class="file-card__feedback">
+					<span v-if="feedback[item.id] && (feedback[item.id]!.likes || feedback[item.id]!.selections || (!review.enabled.value && feedback[item.id]!.comments))" v-comment-badge-offset class="file-card__feedback">
 						<!-- The visible numbers stay terse; screen readers hear what each one counts. -->
 						<span v-if="feedback[item.id]!.likes" :title="n('proofing_gallery', '%n like', '%n likes', feedback[item.id]!.likes)"><HeartOutlineIcon :size="13" aria-hidden="true" /><span aria-hidden="true">{{ feedback[item.id]!.likes }}</span><span class="hidden-visually">{{ n('proofing_gallery', '%n like', '%n likes', feedback[item.id]!.likes) }}</span></span>
 						<span v-if="feedback[item.id]!.selections" :title="n('proofing_gallery', 'In %n selection', 'In %n selections', feedback[item.id]!.selections)"><CheckCircleOutlineIcon :size="13" aria-hidden="true" /><span aria-hidden="true">{{ feedback[item.id]!.selections }}</span><span class="hidden-visually">{{ n('proofing_gallery', 'In %n selection', 'In %n selections', feedback[item.id]!.selections) }}</span></span>
-						<span v-if="feedback[item.id]!.comments" :title="n('proofing_gallery', '%n comment', '%n comments', feedback[item.id]!.comments)"><CommentOutlineIcon :size="13" aria-hidden="true" /><span aria-hidden="true">{{ feedback[item.id]!.comments }}</span><span class="hidden-visually">{{ n('proofing_gallery', '%n comment', '%n comments', feedback[item.id]!.comments) }}</span></span>
+						<span v-if="!review.enabled.value && feedback[item.id]!.comments" :title="n('proofing_gallery', '%n comment', '%n comments', feedback[item.id]!.comments)"><CommentOutlineIcon :size="13" aria-hidden="true" /><span aria-hidden="true">{{ feedback[item.id]!.comments }}</span><span class="hidden-visually">{{ n('proofing_gallery', '%n comment', '%n comments', feedback[item.id]!.comments) }}</span></span>
 					</span>
 					<details class="file-card__actions" @toggle="($event.target as HTMLDetailsElement).open && !item.folder && gallery.settings.security.hideRejectedInPresentation && visibility.load(item.id)">
 						<summary role="button" :aria-label="t('proofing_gallery', 'Actions for {name}', { name: item.name })">

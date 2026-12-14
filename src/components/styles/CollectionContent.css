@@ -71,7 +71,7 @@
 	background: var(--color-background-dark);
 }
 
-.collection-thumbnail { width: 80px; height: 60px; margin: 0; padding: 0; border: 0; background: none; cursor: pointer; }
+.collection-thumbnail { position: relative; width: 80px; height: 60px; margin: 0; padding: 0; border: 0; background: none; cursor: pointer; }
 
 .collection-thumbnail img { display: block; }
 

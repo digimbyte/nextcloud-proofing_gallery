@@ -12,7 +12,7 @@ final class LifecycleRepository {
 		'proofing_events', 'proofing_uploads', 'proofing_collections', 'proofing_notify_subs',
 		'proofing_native_notify', 'proofing_media_index', 'proofing_media_scans', 'proofing_count_queue', 'proofing_count_folders', 'proofing_media_scan_queue', 'proofing_public_links',
 		'proofing_guest_ratings', 'proofing_share_audit', 'proofing_live_push', 'proofing_domains',
-		'proofing_feedback', 'proofing_comments', 'proofing_annotations', 'proofing_selections',
+		'proofing_feedback', 'proofing_comments', 'proofing_comment_reads', 'proofing_annotations', 'proofing_selections',
 		'proofing_managers', 'proofing_semantic_idx', 'proofing_sem_candidates', 'proofing_media_counts', 'proofing_summaries', 'proofing_versions',
 		'proofing_review_rounds', 'proofing_ext_resources', 'proofing_int_outbox',
 		'proofing_retention_log',
@@ -91,6 +91,7 @@ final class LifecycleRepository {
 		$deleted += $this->deleteMissingParents('proofing_link_roots', 'public_link_id', 'proofing_public_links');
 		$deleted += $this->deleteMissingParents('proofing_selection_items', 'selection_id', 'proofing_selections');
 		$deleted += $this->deleteMissingParents('proofing_annotations', 'comment_id', 'proofing_comments');
+		$deleted += $this->deleteMissingParents('proofing_comment_reads', 'comment_id', 'proofing_comments');
 		return $deleted;
 	}
 

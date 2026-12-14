@@ -20,7 +20,7 @@ final class PurgeRepository {
 		'proofing_semantic_idx', 'proofing_sem_candidates', 'proofing_versions', 'proofing_ext_resources',
 		'proofing_collection_items', 'proofing_collections', 'proofing_pin_handoffs', 'proofing_event_audit', 'proofing_event_roots', 'proofing_event_recipients', 'proofing_event_waves', 'proofing_event_setups', 'proofing_summaries', 'proofing_guests',
 		'proofing_kiosk_photos', 'proofing_kiosk_events', 'proofing_managers',
-		'proofing_count_queue', 'proofing_count_folders', 'proofing_media_counts', 'proofing_galleries',
+		'proofing_count_queue', 'proofing_count_folders', 'proofing_media_counts', 'proofing_comment_reads', 'proofing_galleries',
 	];
 
 	public function __construct(private IDBConnection $db) {
@@ -229,10 +229,11 @@ final class PurgeRepository {
 				$selections = $this->actorParentIds('proofing_selections', $id);
 				$deleted += $this->deleteIds('proofing_annotations', 'comment_id', $comments)
 					+ $this->deleteIds('proofing_selection_items', 'selection_id', $selections);
-				foreach (['proofing_feedback', 'proofing_comments', 'proofing_selections', 'proofing_guest_ratings', 'proofing_events', 'proofing_share_audit'] as $table) {
+				foreach (['proofing_feedback', 'proofing_comments', 'proofing_selections', 'proofing_guest_ratings', 'proofing_events', 'proofing_share_audit', 'proofing_comment_reads'] as $table) {
 					$qb = $this->db->getQueryBuilder();
 					$deleted += $qb->delete($table)->where($qb->expr()->eq('actor_uid', $qb->createNamedParameter($id)))->executeStatement();
 				}
+				$deleted += $this->deleteIds('proofing_comment_reads', 'comment_id', $comments);
 				$qb = $this->db->getQueryBuilder();
 				$deleted += $qb->delete('proofing_events')->where($qb->expr()->eq('recipient_uid', $qb->createNamedParameter($id)))->executeStatement();
 				$qb = $this->db->getQueryBuilder();
@@ -264,7 +265,7 @@ final class PurgeRepository {
 	/** @return array<string, list<array<string, mixed>>> */
 	public function guestData(int $guestId): array {
 		$result = [];
-		foreach (['proofing_feedback', 'proofing_comments', 'proofing_selections', 'proofing_guest_ratings', 'proofing_events', 'proofing_uploads', 'proofing_share_audit'] as $table) {
+		foreach (['proofing_comment_reads', 'proofing_feedback', 'proofing_comments', 'proofing_selections', 'proofing_guest_ratings', 'proofing_events', 'proofing_uploads', 'proofing_share_audit'] as $table) {
 			$qb = $this->db->getQueryBuilder();
 			$result[$table] = QueryResult::rows($qb->select('*')->from($table)
 				->where($qb->expr()->eq('guest_id', $qb->createNamedParameter($guestId, IQueryBuilder::PARAM_INT)))
@@ -293,6 +294,9 @@ final class PurgeRepository {
 			}
 			$qb = $this->db->getQueryBuilder();
 			$deleted += $qb->delete('proofing_guests')->where($qb->expr()->eq('id', $qb->createNamedParameter($guestId, IQueryBuilder::PARAM_INT)))->executeStatement();
+			$deleted += $this->deleteIds('proofing_comment_reads', 'comment_id', $comments);
+			$qb = $this->db->getQueryBuilder();
+			$deleted += $qb->delete('proofing_comment_reads')->where($qb->expr()->eq('guest_id', $qb->createNamedParameter($guestId, IQueryBuilder::PARAM_INT)))->executeStatement();
 			$this->insertPrivacyResetEvents([$galleryId], time());
 			$this->db->commit();
 			return $deleted;
@@ -323,6 +327,7 @@ final class PurgeRepository {
 				->set('body', $qb->createNamedParameter(''))
 				->set('deleted_at', $qb->createNamedParameter(time(), IQueryBuilder::PARAM_INT))
 				->where($qb->expr()->in('id', $qb->createNamedParameter($chunk, IQueryBuilder::PARAM_INT_ARRAY)))->executeStatement();
+			$this->deleteIds('proofing_comment_reads', 'comment_id', $chunk);
 		}
 		return array_values(array_diff($commentIds, array_keys($keep)));
 	}

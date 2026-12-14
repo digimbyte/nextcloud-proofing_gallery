@@ -446,6 +446,14 @@ This view is available while collaboration comments are enabled. Choose **Load m
 to read further messages in a long history. If loading fails, **Try again** retries
 without closing the image.
 
+In collaboration galleries, image badges count active comments; folder badges
+count distinct descendant images with active comments. A highlighted badge
+means another participant's comment is unread for your current identity. Counts
+above nine display as **9+**. Reading requires the message to be visible in an
+open conversation; opening an image alone leaves unseen messages unread.
+Anonymous viewers see counts without personal unread state. Updates follow
+existing collaboration events and page or conversation actions.
+
 Replies remain available when the original comment is deleted; its text is
 replaced with a deletion notice.
 

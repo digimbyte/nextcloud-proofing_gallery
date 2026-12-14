@@ -14,11 +14,11 @@ function harness(enabled = true) {
 	const nonce = ref('old-identity')
 	const mediaItems = ref<MediaItem[]>([])
 	const current = ref<CollaborationState | null>(null)
-	const error = ref('')
+	const error = ref(''), changed = vi.fn()
 	const hydrated = new Set<number>()
 	let runtime!: ReturnType<typeof usePublicCollaborationState>
-	const wrapper = mount(defineComponent({ setup() { runtime = usePublicCollaborationState({ enabled, settings, mediaItems, nonce, state: current, hydrated, error, endpoint: path => `/${path}` }); return () => null } }))
-	return { runtime, nonce, current, hydrated, error, wrapper }
+	const wrapper = mount(defineComponent({ setup() { runtime = usePublicCollaborationState({ enabled, settings, mediaItems, nonce, state: current, hydrated, error, onCommentsChanged: changed, endpoint: path => `/${path}` }); return () => null } }))
+	return { runtime, nonce, current, hydrated, error, changed, wrapper }
 }
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks() })
 
@@ -31,12 +31,13 @@ describe('collaboration hydration', () => {
 		expect(collaborationHydrationQuery([1], new Set([1]), 42).query.get('cursor')).toBe('42')
 	})
 	it('bounds repeated reset responses instead of recursing indefinitely', async () => {
-		const fetch = vi.fn(async () => new Response(JSON.stringify(state({ reset: true }))))
+		const fetch = vi.fn(async () => new Response(JSON.stringify(state({ reset: true, events: [{ id: 2, type: 'collaboration.reset', payload: {}, createdAt: 1 }] }))))
 		vi.stubGlobal('fetch', fetch)
-		const { runtime, error, wrapper } = harness()
+		const { runtime, error, changed, wrapper } = harness()
 		await runtime.loadCollaboration()
 		expect(fetch).toHaveBeenCalledTimes(2)
 		expect(error.value).not.toBe('')
+		expect(changed).toHaveBeenCalledOnce()
 		wrapper.unmount()
 	})
 	it('discards an old identity response and then hydrates the new identity', async () => {
@@ -66,4 +67,25 @@ describe('collaboration hydration', () => {
 		expect(fetch).not.toHaveBeenCalled()
 		wrapper.unmount()
 	})
+})
+
+it('invalidates badges once per new comment or reset event, never on replayed history or unrelated cycles', async () => {
+	const fetch = vi.fn()
+	vi.stubGlobal('fetch', fetch)
+	const { runtime, changed, wrapper } = harness()
+	const event = (id: number, type: string) => ({ id, type, payload: {}, createdAt: id })
+	for (const [payload, calls] of [
+		[state({ events: [event(1, 'comment.created')] }), 1],
+		[{ unchanged: true, cursor: 1 }, 1],
+		[state({ events: [event(2, 'like.changed')] }), 1],
+		[state({ events: [event(3, 'comment.deleted')] }), 2],
+		[state({ events: [event(1, 'comment.created')] }), 2],
+		[state({ events: [event(4, 'collaboration.reset')] }), 3],
+		[state({ events: [event(4, 'collaboration.reset')] }), 3],
+	] as const) {
+		fetch.mockResolvedValueOnce(new Response(JSON.stringify(payload)))
+		await runtime.loadCollaboration()
+		expect(changed).toHaveBeenCalledTimes(calls)
+	}
+	wrapper.unmount()
 })

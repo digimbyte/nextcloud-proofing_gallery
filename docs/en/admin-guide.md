@@ -354,6 +354,23 @@ Disabling the app preserves data and stops app access. Before uninstalling,
 export required selections and feedback and resolve pending uploads. Revoking a
 public link is the fastest first response to a leaked token.
 
+## Comment read receipts
+
+Collaboration galleries store personal read receipts to distinguish read and
+unread comments. Each receipt links a guest ID or Nextcloud account UID and a
+pseudonymous viewer key to gallery, file and comment IDs. No reading timestamp
+is stored. A message must be displayed in an open conversation before it is
+acknowledged; loading comment data alone does not acknowledge it.
+
+Include this processing and its purpose in the instance privacy notice. Guest
+self-service exports and deletion include receipts. Expired guest-session
+cleanup removes their receipts, and gallery retention/purge, media erasure and
+account deletion remove the corresponding rows. Scheduled orphan cleanup also
+removes receipts whose gallery or comment no longer exists. Gallery privacy exports and
+deletion previews include receipts. Backups remain subject to the instance's
+backup retention policy. Badges use existing collaboration change events and
+explicit page or conversation actions; no badge polling timer is added.
+
 ## User migration
 
 Proofing Gallery participates in Nextcloud's User Migration framework. Its

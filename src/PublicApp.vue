@@ -124,8 +124,8 @@ const reviewMedia = computed(() => {
 	const visible = rendered.length ? rendered : mediaItems.value.slice(0, PUBLIC_GALLERY_PAGE_SIZE)
 	return active ? [active, ...visible.filter(item => item.id !== active.id)] : visible
 })
-const { guest, collaboration, nonce, requestAsGuest, clearIdentity, joining, collaborationError, guestDialogOpen, initializeCollaboration, loadCollaboration, joinCollaboration, mutateCollaboration, cancelPendingMutation } = usePublicCollaboration({
-	token: props.gallery.token, enabled: !isStaticPreview, settings, mediaItems: reviewMedia, endpoint: publicEndpoint, reloadPage: () => loadPage(currentPage.value),
+const { guest, collaboration, commentBadges, nonce, requestAsGuest, clearIdentity, joining, collaborationError, guestDialogOpen, initializeCollaboration, loadCollaboration, joinCollaboration, mutateCollaboration, cancelPendingMutation } = usePublicCollaboration({
+	token: props.gallery.token, enabled: !isStaticPreview, settings, mediaItems: reviewMedia, badgeItems: computed(() => continuousScroll.value && renderedMedia.value.length ? renderedMedia.value : items.value.slice(0, 200)), endpoint: publicEndpoint, reloadPage: () => loadPage(currentPage.value),
 })
 const { discardedCount, keepCompared, sentMoment, selectedIds, selectionMode, discardedIds, undoDiscardSelection, discardSelection, forgetDiscardedSelection, compareOpen, compareItems, selectionMessage, savingSelection, saveSelection, toggleSelection, startSelectionMode, finishSelectionMode, openSelectionCompare, toggleCompare } = usePublicSelection({
 	token: props.gallery.token, preview: isStaticPreview, settings, mediaItems, mutate: mutateCollaboration, closePanel: () => { activePanel.value = null },
@@ -560,7 +560,7 @@ function closeLightbox() {
 							@clear-search="clearSearch" />
 
 						<PublicEventAlbumGrid v-else-if="eventAlbumRoot"
-							:items="items"
+							v-bind="{ items, commentBadges }"
 							:preview-url="previewUrl"
 							@open="openItem" />
 
@@ -596,6 +596,7 @@ function closeLightbox() {
 									:show-filenames="settings.presentation.showFilenames"
 									:grouped="groupBy !== 'none'"
 									:likes="gridLikes"
+									:comment-badges="commentBadges"
 									:selected-ids="selectedIds"
 									:selecting="selectionMode"
 									:preview-url="tilePreviewUrl"

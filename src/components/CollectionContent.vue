@@ -17,6 +17,8 @@ import {
 	saveCollection,
 } from '../services/galleryApi.ts'
 import type { CollectionDocument, CollectionItem, Gallery, GalleryListItem, MediaItem } from '../types.ts'
+import CommentBadge from './CommentBadge.vue'
+import { commentBadgeActionLabel } from '../domain/commentBadges.ts'
 import { useOwnerCommentReview } from '../composables/useOwnerCommentReview.ts'
 const OwnerCommentLightbox = defineAsyncComponent(() => import('./OwnerCommentLightbox.vue'))
 
@@ -342,9 +344,10 @@ async function save() {
 						<button v-if="item.state === 'available' && item.mimeType.startsWith('image/') && savedFileIds.has(item.fileId) && review.enabled.value"
 							class="collection-thumbnail"
 							type="button"
-							:aria-label="t('proofing_gallery', 'Open {name}', { name: item.name })"
+							:aria-label="commentBadgeActionLabel(t('proofing_gallery', 'Open {name}', { name: item.name }), review.badges.value[item.fileId])"
 							@click="review.openImage({ ...item, id: item.fileId, folder: false })">
 							<img :src="ownerPreviewUrl(item.sourceGalleryId, item.fileId, 120, 90, 'cover', item.etag)" alt="">
+							<CommentBadge :summary="review.badges.value[item.fileId]" />
 						</button>
 						<img
 							v-else-if="item.state === 'available'"

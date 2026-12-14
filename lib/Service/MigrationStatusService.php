@@ -14,6 +14,7 @@ final class MigrationStatusService {
 		'proofing_media_counts',
 		'proofing_count_queue',
 		'proofing_guests',
+		'proofing_comment_reads',
 		'proofing_purge_requests',
 		'proofing_int_outbox',
 		'proofing_retention_log',

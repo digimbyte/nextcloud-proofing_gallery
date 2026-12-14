@@ -463,6 +463,15 @@ unter dem Eingabefeld. **Markierte Stellen** gruppiert Notizen zu einer Stelle i
 aufklappbaren Zeilen. Klappe eine Zeile zum Lesen auf oder öffne das Gespräch über dessen
 separate Schaltfläche neben dem Punkt. Diese Fenster verdunkeln das Bild nicht.
 Jeder Punkt hat ein eigenes Gespräch, auch bei identischen Bildkoordinaten.
+In Galerien im Zusammenarbeitsmodus zählen Abzeichen an Bildern aktive
+Kommentare. An Ordnern zählen sie unterschiedliche untergeordnete Bilder mit
+aktiven Kommentaren. Eine Hervorhebung bedeutet, dass ein Kommentar einer
+anderen Person für deine aktuelle Identität ungelesen ist. Zahlen über neun
+erscheinen als **9+**. Erst eine sichtbare Nachricht in einer geöffneten
+Unterhaltung gilt als gelesen; das Öffnen eines Bildes allein genügt nicht.
+Anonyme Besucher sehen Zahlen ohne persönlichen Lesestatus. Aktualisierungen
+folgen bestehenden Änderungsereignissen und Seiten- oder Unterhaltungsaktionen.
+
 Antworten bleiben beim Löschen des ursprünglichen Kommentars erhalten; dessen
 Text wird durch einen Löschhinweis ersetzt.
 

@@ -1,3 +1,4 @@
+import type { CommentBadges } from '../domain/commentBadges.ts'
 import type { PublicShareRecovery } from '../domain/publicShareRecovery.ts'
 import type { CollaborationState } from '../publicTypes.ts'
 import axios from '@nextcloud/axios'
@@ -583,4 +584,13 @@ export async function deleteInvitationTemplate(id: number): Promise<void> {
 export async function renderInvitationTemplate(id: number, galleryId: number): Promise<string> {
 	const { data } = await axios.post<{ body: string }>(`${invitationTemplatesUrl}/${id}/render/${galleryId}`)
 	return data.body
+}
+
+export async function fetchOwnerCommentBadges(galleryId: number, fileIds: number[]): Promise<CommentBadges> {
+	return (await axios.get<{ items: CommentBadges }>(generateOcsUrl(`/apps/proofing_gallery/api/v1/galleries/${galleryId}/comment-badges`), { params: { fileIds: fileIds.join(',') } })).data.items
+}
+
+export async function markOwnerCommentsRead(galleryId: number, fileId: number, commentIds: number[]): Promise<boolean> {
+	await axios.post(generateOcsUrl(`/apps/proofing_gallery/api/v1/galleries/${galleryId}/media/${fileId}/comments/read`), { commentIds: commentIds.join(',') })
+	return true
 }

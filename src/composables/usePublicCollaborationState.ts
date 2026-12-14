@@ -22,11 +22,12 @@ export function usePublicCollaborationState(options: {
 	hydrated: Set<number>
 	error: Ref<string>
 	endpoint(path: string): string
+	onCommentsChanged?(): void
 }) {
 	let disposed = false
 	let controller: AbortController | undefined
 	let timer: ReturnType<typeof setInterval> | undefined
-	let identity = options.nonce.value
+	let identity = options.nonce.value, commentEventCursor = 0
 	const active = () => !disposed && options.enabled && options.settings.value.mode === 'collaboration'
 	const scope = () => `${options.nonce.value}:${options.mediaItems.value.map(item => item.id).join(',')}`
 	const valid = (request: AbortController, key: string) => active() && !request.signal.aborted && key === scope()
@@ -45,6 +46,8 @@ export function usePublicCollaborationState(options: {
 				const payload = await response.json() as CollaborationState | { unchanged: true; cursor: number }
 				if (!valid(request, key)) return
 				if ('unchanged' in payload) { options.error.value = ''; return }
+				const commentCursor = Math.max(0, ...(payload.events ?? []).filter(event => ['comment.created', 'comment.deleted', 'comment.resolved', 'comment.restored', 'collaboration.reset'].includes(event.type)).map(event => event.id))
+				if (commentCursor > commentEventCursor) { commentEventCursor = commentCursor; options.onCommentsChanged?.() }
 				if (payload.reset) { options.state.value = null; options.hydrated.clear(); continue }
 				options.state.value = options.state.value === null ? payload : mergeCollaborationState(options.state.value, payload, hydration.replace)
 				for (const id of hydration.requested) options.hydrated.add(id)
@@ -67,7 +70,7 @@ export function usePublicCollaborationState(options: {
 		startCollaborationPolling()
 	}
 	watch(scope, () => {
-		if (identity !== options.nonce.value) { identity = options.nonce.value; options.state.value = null; options.hydrated.clear() }
+		if (identity !== options.nonce.value) { identity = options.nonce.value; commentEventCursor = 0; options.state.value = null; options.hydrated.clear() }
 		controller?.abort()
 		if (active()) void loadCollaboration()
 	})

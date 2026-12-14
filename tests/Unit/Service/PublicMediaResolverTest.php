@@ -37,12 +37,14 @@ final class PublicMediaResolverTest extends TestCase {
 	#[DataProvider('mediaCases')]
 	public function testUsesTheSameVisibilityBoundaryForDirectMedia(string $path, bool $readable, bool $contained, bool $allowed): void {
 		$file = $this->createMock(File::class);
+		$file->method('getId')->willReturn(91);
 		$file->method('getPath')->willReturn('/root/' . $path);
 		$file->method('getMimeType')->willReturn('image/jpeg');
 		$file->method('isReadable')->willReturn($readable);
 		$root = $this->createMock(Folder::class);
 		$root->method('getPath')->willReturn('/root');
 		$root->method('getById')->with(91)->willReturn([$file]);
+		$root->method('search')->willReturn([$file]);
 		$root->method('isSubNode')->willReturn($contained);
 		$gallery = new Gallery();
 		$gallery->setSourceType('folder');
@@ -50,6 +52,50 @@ final class PublicMediaResolverTest extends TestCase {
 		$collections = (new \ReflectionClass(CollectionService::class))->newInstanceWithoutConstructor();
 		$resolver = new PublicMediaResolver($collections, new MediaTypePolicy(), new \OCA\ProofingGallery\Service\PublicMediaVisibility($this->createMock(\OCA\ProofingGallery\Db\OwnerCullReader::class)));
 		self::assertSame($allowed, $resolver->allows($context, 91));
+		self::assertSame($allowed ? [91 => $file] : [], $resolver->resolveMany($context, [91]));
+	}
+
+	#[DataProvider('mediaCases')]
+	public function testBatchResolutionRetainsTheDirectMediaBoundary(string $path, bool $readable, bool $contained, bool $allowed): void {
+		$file = $this->createMock(File::class);
+		$file->method('getId')->willReturn(91);
+		$file->method('getPath')->willReturn('/root/' . $path);
+		$file->method('getMimeType')->willReturn('image/jpeg');
+		$file->method('isReadable')->willReturn($readable);
+		$root = $this->createMock(Folder::class);
+		$root->method('getPath')->willReturn('/root');
+		$root->expects(self::once())->method('getById')->with(91)->willReturn([$file]);
+		$root->expects(self::never())->method('search');
+		$root->method('isSubNode')->willReturn($contained);
+		$gallery = new Gallery(); $gallery->setSourceType('folder');
+		$context = new PublicShareContext($this->createMock(IShare::class), $gallery, GallerySettings::fromArray(['navigation' => ['folders' => false]]), new PublicLink(), PublicLinkPolicy::fromArray([]), $root);
+		$collections = (new \ReflectionClass(CollectionService::class))->newInstanceWithoutConstructor();
+		$resolver = new PublicMediaResolver($collections, new MediaTypePolicy(), new PublicMediaVisibility($this->createMock(OwnerCullReader::class)));
+		self::assertSame($allowed ? [91 => $file] : [], $resolver->resolveMany($context, [91]));
+	}
+
+
+	public function testIdLookupsDeduplicateRequestsAndCheckEveryMountPermission(): void {
+		$blocked = $this->createMock(File::class);
+		$blocked->method('getId')->willReturn(91);
+		$blocked->method('getPath')->willReturn('/root/photo.jpg');
+		$blocked->method('getMimeType')->willReturn('image/jpeg');
+		$blocked->method('isReadable')->willReturn(false);
+		$allowed = $this->createMock(File::class);
+		$allowed->method('getId')->willReturn(91);
+		$allowed->method('getPath')->willReturn('/root/photo.jpg');
+		$allowed->method('getMimeType')->willReturn('image/jpeg');
+		$allowed->method('isReadable')->willReturn(true);
+		$root = $this->createMock(Folder::class);
+		$root->method('getPath')->willReturn('/root');
+		$root->method('isSubNode')->willReturn(true);
+		$root->expects(self::once())->method('getById')->with(91)->willReturn([$blocked, $allowed]);
+		$root->expects(self::never())->method('search');
+		$gallery = new Gallery(); $gallery->setSourceType('folder');
+		$context = new PublicShareContext($this->createMock(IShare::class), $gallery, GallerySettings::fromArray([]), new PublicLink(), PublicLinkPolicy::fromArray([]), $root);
+		$collections = (new \ReflectionClass(CollectionService::class))->newInstanceWithoutConstructor();
+		$resolver = new PublicMediaResolver($collections, new MediaTypePolicy(), new PublicMediaVisibility($this->createMock(OwnerCullReader::class)));
+		self::assertSame([91 => $allowed], $resolver->resolveMany($context, [91, 91]));
 	}
 
 	public static function cullingCases(): array {
@@ -76,6 +122,7 @@ final class PublicMediaResolverTest extends TestCase {
 		$root = $this->createMock(Folder::class);
 		$root->method('getPath')->willReturn('/root');
 		$root->method('getById')->with(91)->willReturn([$file]);
+		$root->method('search')->willReturn([$file]);
 		$root->method('isSubNode')->willReturn(true);
 		$gallery = new Gallery();
 		$gallery->setSourceType('folder');
@@ -97,6 +144,7 @@ final class PublicMediaResolverTest extends TestCase {
 		$collections = (new \ReflectionClass(CollectionService::class))->newInstanceWithoutConstructor();
 		$resolver = new PublicMediaResolver($collections, new MediaTypePolicy(), new PublicMediaVisibility($culls));
 		self::assertSame($allowed, $resolver->allows($context, 91));
+		self::assertSame($allowed ? [91 => $file] : [], $resolver->resolveMany($context, [91]));
 	}
 
 	public function testPrimingLoadsCullingStateOnceForAPage(): void {

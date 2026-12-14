@@ -1,12 +1,23 @@
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, provide, ref, watch } from 'vue'
 import type { Ref } from 'vue'
 import type { CollaborationState } from '../publicTypes.ts'
 import { fetchOwnerImageComments, setOwnerPinResolution } from '../services/galleryApi.ts'
 import type { Gallery, MediaItem } from '../types.ts'
 
+import { useCommentBadges } from './useCommentBadges.ts'
+import { commentReadHandler, commentReadIdentity } from './useVisibleCommentReads.ts'
+import { fetchOwnerCommentBadges, markOwnerCommentsRead } from '../services/galleryApi.ts'
+
 export function useOwnerCommentReview(gallery: Ref<Gallery>, items: Ref<MediaItem[]>, resolved?: (fileId: number) => void) {
 	const enabled = computed(() => gallery.value.permissions.role === 'owner' && gallery.value.settings.mode === 'collaboration'
 		&& gallery.value.settings.review.comments && gallery.value.availableCapabilities?.comments?.allowed !== false)
+	const { badges, refreshBadges, markCommentsRead } = useCommentBadges({
+		items, enabled: () => enabled.value, identity: () => String(gallery.value.id),
+		fetch: ids => fetchOwnerCommentBadges(gallery.value.id, ids),
+		acknowledge: (fileId, commentIds) => markOwnerCommentsRead(gallery.value.id, fileId, commentIds),
+	})
+	provide(commentReadHandler, markCommentsRead)
+	provide(commentReadIdentity, () => String(gallery.value.id))
 	const images = computed(() => items.value.filter(item => !item.folder && item.mimeType.startsWith('image/')))
 	const activeIndex = ref<number | null>(null)
 	const state = ref<CollaborationState | null>(null)
@@ -14,7 +25,7 @@ export function useOwnerCommentReview(gallery: Ref<Gallery>, items: Ref<MediaIte
 	const hasMore = computed(() => nextCursor.value !== null)
 	let revision = 0, activeFileId: number | null = null
 	let resolution: { fileId: number; settled: Promise<void> } | null = null
-	function close() { revision++; activeFileId = null; activeIndex.value = null; state.value = null; loading.value = false; error.value = false; nextCursor.value = null }
+	function close() { void refreshBadges(); revision++; activeFileId = null; activeIndex.value = null; state.value = null; loading.value = false; error.value = false; nextCursor.value = null }
 	async function load(cursor?: string) {
 		if (!enabled.value || activeFileId === null || loading.value) return
 		const fileId = activeFileId, galleryId = gallery.value.id, request = ++revision, pendingWrite = resolution
@@ -59,7 +70,7 @@ export function useOwnerCommentReview(gallery: Ref<Gallery>, items: Ref<MediaIte
 		try {
 			const result = await setOwnerPinResolution(galleryId, fileId, threadId, value)
 			if (galleryId === gallery.value.id && fileId === activeFileId && state.value) { state.value = { ...state.value, comments: state.value.comments.map(comment => (comment.threadId ?? comment.id) === result.threadId ? { ...comment, resolvedAt: result.resolvedAt } : comment) } }
-			if (galleryId === gallery.value.id) resolved?.(fileId)
+			if (galleryId === gallery.value.id) { resolved?.(fileId); void refreshBadges() }
 			return true
 		} catch { return false } finally { resolution = null; settled() }
 	}
@@ -71,5 +82,5 @@ export function useOwnerCommentReview(gallery: Ref<Gallery>, items: Ref<MediaIte
 		else activeIndex.value = index
 	})
 	onBeforeUnmount(close)
-	return { enabled, images, activeIndex, state, loading, error, hasMore, openImage, close, retry, loadMore, setThreadResolved }
+	return { enabled, badges, images, activeIndex, state, loading, error, hasMore, openImage, close, retry, loadMore, setThreadResolved }
 }

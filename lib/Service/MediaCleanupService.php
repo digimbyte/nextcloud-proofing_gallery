@@ -40,7 +40,7 @@ final class MediaCleanupService {
 
 		$this->db->beginTransaction();
 		try {
-			foreach (['proofing_annotations', 'proofing_feedback', 'proofing_comments', 'proofing_guest_ratings',
+			foreach (['proofing_annotations', 'proofing_feedback', 'proofing_comments', 'proofing_comment_reads', 'proofing_guest_ratings',
 				'proofing_media_index', 'proofing_semantic_idx', 'proofing_versions'] as $table) {
 				$this->deleteFileRows($table, $fileIds);
 			}

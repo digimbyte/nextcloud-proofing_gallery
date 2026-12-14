@@ -272,6 +272,8 @@
 .media-tile:hover .media-tile__name,
 .media-tile:focus-within .media-tile__name { opacity: 1; }
 
+.media-tile--comments .media-tile__name { padding-inline-end: 52px; }
+
 .media-tile--folder .media-tile__name {
 	background: transparent;
 	color: var(--gallery-text);

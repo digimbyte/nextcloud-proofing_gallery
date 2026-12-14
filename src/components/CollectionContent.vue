@@ -3,7 +3,7 @@ import { showError, showSuccess } from '@nextcloud/dialogs'
 import { t } from '../l10n.ts'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, toRef, watch } from 'vue'
 import ArrowDownIcon from 'vue-material-design-icons/ArrowDown.vue'
 import ArrowUpIcon from 'vue-material-design-icons/ArrowUp.vue'
 import CloseIcon from 'vue-material-design-icons/Close.vue'
@@ -17,6 +17,8 @@ import {
 	saveCollection,
 } from '../services/galleryApi.ts'
 import type { CollectionDocument, CollectionItem, Gallery, GalleryListItem, MediaItem } from '../types.ts'
+import { useOwnerCommentReview } from '../composables/useOwnerCommentReview.ts'
+const OwnerCommentLightbox = defineAsyncComponent(() => import('./OwnerCommentLightbox.vue'))
 
 const props = defineProps<{ gallery: Gallery }>()
 const emit = defineEmits<{ changed: []; 'guest-order': [] }>()
@@ -25,6 +27,9 @@ const MEDIA_PAGE_SIZE = 100
 
 const document = ref<CollectionDocument | null>(null)
 const items = ref<CollectionItem[]>([])
+const savedFileIds = computed(() => new Set(document.value?.items.map(item => item.fileId) ?? []))
+const collectionMedia = computed<MediaItem[]>(() => items.value.flatMap(item => item.state === 'available' && savedFileIds.value.has(item.fileId) ? [{ ...item, id: item.fileId, folder: false }] : []))
+const review = useOwnerCommentReview(toRef(props, 'gallery'), collectionMedia)
 const sources = ref<GalleryListItem[]>([])
 const sourceTotal = ref(0)
 const sourceCursor = ref<string | null>(null)
@@ -282,6 +287,19 @@ async function save() {
 
 <template>
 	<section class="collection-content">
+		<OwnerCommentLightbox v-if="review.activeIndex.value !== null"
+			:gallery="gallery"
+			:items="review.images.value"
+			:initial-index="review.activeIndex.value"
+			:state="review.state.value"
+			:loading="review.loading.value"
+			:error="review.error.value"
+			:has-more="review.hasMore.value"
+			:set-thread-resolved="review.setThreadResolved"
+			@retry="review.retry"
+			@load-more="review.loadMore"
+			@active-change="review.openImage"
+			@close="review.close" />
 		<div class="collection-heading">
 			<div>
 				<h2>{{ t('proofing_gallery', 'Collection content') }}</h2>
@@ -321,8 +339,15 @@ async function save() {
 						@dragover.prevent
 						@drop="drop(index)">
 						<span class="collection-grip" aria-hidden="true"><DragHorizontalIcon :size="16" /></span>
+						<button v-if="item.state === 'available' && item.mimeType.startsWith('image/') && savedFileIds.has(item.fileId) && review.enabled.value"
+							class="collection-thumbnail"
+							type="button"
+							:aria-label="t('proofing_gallery', 'Open {name}', { name: item.name })"
+							@click="review.openImage({ ...item, id: item.fileId, folder: false })">
+							<img :src="ownerPreviewUrl(item.sourceGalleryId, item.fileId, 120, 90, 'cover', item.etag)" alt="">
+						</button>
 						<img
-							v-if="item.state === 'available'"
+							v-else-if="item.state === 'available'"
 							:src="ownerPreviewUrl(item.sourceGalleryId, item.fileId, 120, 90, 'cover', item.etag)"
 							alt="">
 						<span v-else class="collection-placeholder" aria-hidden="true"><CloseIcon :size="16" /></span>

@@ -71,6 +71,12 @@
 	background: var(--color-background-dark);
 }
 
+.collection-thumbnail { width: 80px; height: 60px; margin: 0; padding: 0; border: 0; background: none; cursor: pointer; }
+
+.collection-thumbnail img { display: block; }
+
+.collection-thumbnail:focus-visible { outline: 2px solid var(--color-primary-element); outline-offset: 2px; }
+
 .collection-placeholder {
 	display: grid;
 	place-items: center;
@@ -264,6 +270,7 @@
 	}
 
 	.collection-list img,
+	.collection-thumbnail,
 	.collection-placeholder {
 		width: 56px;
 		height: 48px;

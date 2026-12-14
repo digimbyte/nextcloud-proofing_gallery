@@ -5,6 +5,7 @@ import type { Ref } from 'vue'
 import type { GallerySettings } from '../domain/gallerySettings.ts'
 
 export function useLightboxPinThreadResolution(item: Ref<MediaItem | null>, thread: Ref<CollaborationState['comments'][number] | null>, transport: {
+	setThreadResolved?(fileId: number, threadId: number, resolved: boolean): Promise<boolean>
 	settings: GallerySettings
 	collaboration: CollaborationState | null
 	mutate(path: string, method: 'POST' | 'PUT' | 'DELETE', body?: unknown): Promise<boolean>
@@ -12,7 +13,7 @@ export function useLightboxPinThreadResolution(item: Ref<MediaItem | null>, thre
 	return usePinThreadResolution({
 		item, thread,
 		enabled: () => transport.settings.mode === 'collaboration' && transport.collaboration?.policy.features?.annotations === true,
-		setResolved: (fileId, threadId, resolved) => transport.mutate(`media/${fileId}/threads/${threadId}/resolution`, 'PUT', { resolved }),
+		setResolved: (fileId, threadId, resolved) => transport.setThreadResolved ? transport.setThreadResolved(fileId, threadId, resolved) : transport.mutate(`media/${fileId}/threads/${threadId}/resolution`, 'PUT', { resolved }),
 	})
 }
 

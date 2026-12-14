@@ -439,6 +439,13 @@ use these actions in **Client results → Client comments** in the Studio.
 Resolved conversations and their replies do not contribute to active comment
 counts. Restoring a conversation includes them again.
 
+In the Studio's **Photos** area, open an image to read its comments and marked
+spots beside the image. Owners can resolve and restore pin conversations there;
+the messages remain read-only. Saved collection images offer the same lightbox.
+This view is available while collaboration comments are enabled. Choose **Load more**
+to read further messages in a long history. If loading fails, **Try again** retries
+without closing the image.
+
 Replies remain available when the original comment is deleted; its text is
 replaced with a deletion notice.
 

@@ -54,17 +54,17 @@ final class CollaborationService {
 
 	/** @param list<int> $visibleFileIds
 	 * @return array<string, mixed> */
-	public function ownerState(Gallery $gallery, array $visibleFileIds = []): array {
-		return $this->state($gallery, null, CollaborationReadScope::all(), 0, $visibleFileIds, $visibleFileIds === []);
+	public function ownerState(Gallery $gallery, array $visibleFileIds = [], ?CollaborationActor $actor = null, ?int $afterCommentId = null): array {
+		return $this->state($gallery, $actor, CollaborationReadScope::all(), 0, $visibleFileIds, $visibleFileIds === [], true, $afterCommentId);
 	}
 
 	/** @param list<int> $visibleFileIds
 	 * @return array<string, mixed> */
-	private function state(Gallery $gallery, ?CollaborationActor $actor, CollaborationReadScope $scope, int $cursor, array $visibleFileIds, bool $allFiles): array {
+	private function state(Gallery $gallery, ?CollaborationActor $actor, CollaborationReadScope $scope, int $cursor, array $visibleFileIds, bool $allFiles, bool $management = false, ?int $afterCommentId = null): array {
 		$settings = $this->settings($gallery);
 		$visibleFileIds = array_values(array_unique(array_filter(array_map('intval', $visibleFileIds), static fn (int $id): bool => $id > 0)));
 		if (count($visibleFileIds) > 200) throw new InvalidArgumentException('Too many visible media IDs');
-		$state = $this->repository->state($gallery->getId(), $scope, $cursor, $visibleFileIds, $allFiles);
+		$state = $this->repository->state($gallery->getId(), $scope, $cursor, $visibleFileIds, $allFiles, $afterCommentId);
 		if (($state['unchanged'] ?? false) === true) return ['unchanged' => true, 'cursor' => $cursor];
 		$feedback = $state['feedback'];
 		$comments = $state['comments'];
@@ -131,7 +131,7 @@ final class CollaborationService {
 			'likes' => $likes,
 			'colors' => $colors,
 			'colorStates' => $colorStates,
-			'comments' => $this->threads->decorate($gallery, $this->presentComments($comments, $actor), $actor),
+			'comments' => $this->threads->decorate($gallery, $this->presentComments($comments, $actor), $actor, $management),
 			'selections' => $this->presentSelections($selections, $actor),
 			'events' => $events,
 			'cursor' => $nextCursor,

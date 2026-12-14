@@ -10,9 +10,9 @@ const CHUNK = 200
 export function useOwnerMediaFeedback(galleryId: () => number) {
 	const feedback = ref<Record<number, MediaFeedbackCounts>>({})
 
-	async function loadFeedback(fileIds: number[], reset = false) {
+	async function loadFeedback(fileIds: number[], reset = false, refresh = false) {
 		if (reset) feedback.value = {}
-		const missing = fileIds.filter(id => !(id in feedback.value))
+		const missing = refresh ? fileIds : fileIds.filter(id => !(id in feedback.value))
 		for (let start = 0; start < missing.length; start += CHUNK) {
 			const chunk = missing.slice(start, start + CHUNK)
 			try {

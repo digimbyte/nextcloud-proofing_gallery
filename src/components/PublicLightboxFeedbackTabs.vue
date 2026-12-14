@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { t } from '../l10n.ts'
+import { computed } from 'vue'
 
 import type { CollaborationState } from '../publicTypes.ts'
 import PublicLightboxPinThreads from './PublicLightboxPinThreads.vue'
 
 type Comment = CollaborationState['comments'][number]
 
-defineProps<{
+const props = defineProps<{
+	readOnly?: boolean
 	canAnnotate: boolean
 	comments: CollaborationState['comments']
 	annotationNumbers: Map<number, number[]>
@@ -23,11 +25,12 @@ const emit = defineEmits<{
 	delete: [commentId: number]
 }>()
 const selectedTab = defineModel<'comments' | 'pins'>({ required: true })
+const canViewPins = computed(() => props.canAnnotate || (props.readOnly && props.comments.some(comment => comment.annotations.length > 0)))
 </script>
 
 <template>
 	<!-- One tab is no choice: without pins the comments show directly. -->
-	<nav v-if="canAnnotate"
+	<nav v-if="canViewPins"
 		class="feedback-tabs"
 		role="tablist"
 		:aria-label="t('proofing_gallery', 'Feedback')">
@@ -46,14 +49,18 @@ const selectedTab = defineModel<'comments' | 'pins'>({ required: true })
 			{{ t('proofing_gallery', 'Marked spots') }}
 		</button>
 	</nav>
-	<slot v-if="selectedTab === 'comments' || !canAnnotate" name="comments" />
-	<div v-else-if="canAnnotate" class="pin-feedback">
-		<button type="button" class="pin-feedback__add" @click="emit('start-annotation')">
+	<slot v-if="selectedTab === 'comments' || !canViewPins" name="comments" />
+	<div v-else-if="canViewPins" class="pin-feedback">
+		<button v-if="canAnnotate && !readOnly"
+			type="button"
+			class="pin-feedback__add"
+			@click="emit('start-annotation')">
 			{{ t('proofing_gallery', 'Mark a spot') }}
 		</button>
-		<small>{{ t('proofing_gallery', 'Point to the spot in the photo you want to comment on.') }}</small>
+		<small v-if="canAnnotate && !readOnly">{{ t('proofing_gallery', 'Point to the spot in the photo you want to comment on.') }}</small>
 		<PublicLightboxPinThreads
 			:comments="comments"
+			:read-only="readOnly"
 			:annotation-numbers="annotationNumbers"
 			:editing-comment-id="editingCommentId"
 			:editing-comment-body="editingCommentBody"

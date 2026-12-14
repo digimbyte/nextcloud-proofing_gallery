@@ -35,7 +35,7 @@ final class CollaborationRepository {
 	 * }
 	 * @param list<int> $visibleFileIds
 	 */
-	public function state(int $galleryId, CollaborationReadScope $scope, int $cursor, array $visibleFileIds = [], bool $allFiles = false): array {
+	public function state(int $galleryId, CollaborationReadScope $scope, int $cursor, array $visibleFileIds = [], bool $allFiles = false, ?int $afterCommentId = null): array {
 		if ($scope->isEmpty()) {
 			return [
 				'feedback' => [], 'comments' => [], 'selections' => [], 'events' => [],
@@ -68,7 +68,7 @@ final class CollaborationRepository {
 			: $this->rowsForFiles('proofing_feedback', $galleryId, $guestId, $actorUid, $fileIds, 'updated_at');
 		$comments = $allFiles && !$delta
 			? $this->rows('proofing_comments', $galleryId, $guestId, $actorUid, 'created_at')
-			: $this->commentsForDelta($galleryId, $guestId, $actorUid, $fileIds, $commentIds);
+			: $this->commentsForDelta($galleryId, $guestId, $actorUid, $fileIds, $commentIds, $afterCommentId);
 		$selections = $delta
 			? $this->selectionsByPublicIds($galleryId, $guestId, $actorUid, $selectionIds)
 			: $this->selectionPage($galleryId, $guestId, $actorUid, null, 50);
@@ -169,7 +169,7 @@ final class CollaborationRepository {
 	/** @param list<int> $fileIds
 	 * @param list<int> $commentIds
 	 * @return list<array<string, mixed>> */
-	private function commentsForDelta(int $galleryId, ?int $guestId, ?string $actorUid, array $fileIds, array $commentIds): array {
+	private function commentsForDelta(int $galleryId, ?int $guestId, ?string $actorUid, array $fileIds, array $commentIds, ?int $afterId = null): array {
 		if ($fileIds === [] && $commentIds === []) return [];
 		$qb = $this->db->getQueryBuilder();
 		$qb->select('*')->from('proofing_comments')
@@ -177,7 +177,8 @@ final class CollaborationRepository {
 			->andWhere($qb->expr()->orX(
 				$fileIds === [] ? $qb->expr()->eq('id', $qb->createNamedParameter(-1, IQueryBuilder::PARAM_INT)) : $qb->expr()->in('file_id', $qb->createNamedParameter($fileIds, IQueryBuilder::PARAM_INT_ARRAY)),
 				$commentIds === [] ? $qb->expr()->eq('id', $qb->createNamedParameter(-1, IQueryBuilder::PARAM_INT)) : $qb->expr()->in('id', $qb->createNamedParameter($commentIds, IQueryBuilder::PARAM_INT_ARRAY)),
-			))->orderBy('id', 'ASC')->setMaxResults(1000);
+			))->orderBy('id', 'ASC')->setMaxResults($afterId === null ? 1000 : 101);
+		if ($afterId !== null) $qb->andWhere($qb->expr()->gt('id', $qb->createNamedParameter($afterId, IQueryBuilder::PARAM_INT)));
 		$this->actorCondition($qb, $guestId, $actorUid);
 		return QueryResult::rows($qb->executeQuery());
 	}

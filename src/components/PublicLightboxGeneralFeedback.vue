@@ -13,6 +13,7 @@ import PublicLightboxComments from './PublicLightboxComments.vue'
 type Comment = CollaborationState['comments'][number]
 
 const props = defineProps<{
+	readOnly?: boolean
 	item: MediaItem
 	settings: GallerySettings
 	collaboration: CollaborationState | null
@@ -62,7 +63,7 @@ const orderedComments = computed(() => [...props.comments].sort((left, right) =>
 		</div>
 		<small>{{ t('proofing_gallery', 'Only you and the gallery owner can see this rating.') }}</small>
 	</div>
-	<form v-if="settings.review.comments" class="comment-form" @submit.prevent="emit('submit-comment')">
+	<form v-if="settings.review.comments && !readOnly" class="comment-form" @submit.prevent="emit('submit-comment')">
 		<textarea v-model="commentBody"
 			name="comment"
 			required
@@ -79,6 +80,7 @@ const orderedComments = computed(() => [...props.comments].sort((left, right) =>
 	<PublicLightboxComments v-if="settings.review.comments"
 		:editing-comment-body="editingCommentBody"
 		:comments="orderedComments"
+		:read-only="readOnly"
 		:annotation-numbers="annotationNumbers"
 		:selected-comment-id="null"
 		:editing-comment-id="editingCommentId"

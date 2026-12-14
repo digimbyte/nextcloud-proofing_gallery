@@ -503,6 +503,14 @@ auch unter **Kundenergebnisse → Kundenkommentare** im Studio.
 Erledigte Unterhaltungen und ihre Antworten zählen nicht zu den aktiven
 Kommentaren. Nach dem Wiederherstellen werden sie wieder mitgezählt.
 
+Im Bereich **Fotos** des Studios öffnet ein Bild seine Kommentare und markierten
+Stellen neben der großen Ansicht. Inhaber können Pin-Unterhaltungen dort als
+erledigt markieren und wiederherstellen; die Nachrichten bleiben schreibgeschützt.
+Gespeicherte Sammlungsbilder bieten dieselbe Ansicht, solange Kommentare im
+Zusammenarbeitsmodus aktiviert sind. **Mehr laden** zeigt weitere Nachrichten
+langer Verläufe. Nach einem Ladefehler lädt **Erneut versuchen** die Nachrichten
+erneut, ohne das Bild zu schließen.
+
 ## Prüfrunden und Nextcloud-Nachverfolgung
 
 Jeder aktive Kundenlink kann Mindestanzahl, Höchstanzahl und Frist der Galerie

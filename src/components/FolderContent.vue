@@ -7,7 +7,7 @@ import NcButton from '@nextcloud/vue/components/NcButton'
 import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
 import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, toRef, watch } from 'vue'
 import OwnerSortControl from './OwnerSortControl.vue'
 import GalleryActionsMenu from './GalleryActionsMenu.vue'
 import CheckCircleOutlineIcon from 'vue-material-design-icons/CheckCircleOutline.vue'
@@ -27,12 +27,14 @@ import { useOwnerUploadQueue } from '../composables/useOwnerUploadQueue.ts'
 import { usePhotoTileSize } from '../composables/usePhotoTileSize.ts'
 import { useClientVisibility } from '../composables/useClientVisibility.ts'
 import OwnerPhotoViewer from './OwnerPhotoViewer.vue'
+import { useOwnerCommentReview } from '../composables/useOwnerCommentReview.ts'
 import type { Gallery, MediaItem } from '../types.ts'
 import ProgressiveImage from './ProgressiveImage.vue'
 import VirtualMediaGrid from './VirtualMediaGrid.vue'
 import { formatDateTime } from '../domain/dateFormat.ts'
 import { confirmAction, promptText } from '../services/confirmAction.ts'
 import { pickGalleryFolder } from '../services/galleryFolderPicker.ts'
+const OwnerCommentLightbox = defineAsyncComponent(() => import('./OwnerCommentLightbox.vue'))
 
 const props = defineProps<{ gallery: Gallery }>()
 const emit = defineEmits<{ changed: []; 'guest-order': [] }>()
@@ -42,9 +44,17 @@ const { size: tileSize, minItemWidth } = usePhotoTileSize()
 // A click on a photo opens it large; the viewer steps through the files loaded in this folder.
 const viewerIndex = ref<number | null>(null)
 const viewerPhotos = computed(() => items.value.filter(item => !item.folder).map(item => ({ id: item.id, name: item.name, etag: item.etag, video: !item.mimeType.startsWith('image/') })))
-function openPhoto(item: MediaItem) { viewerIndex.value = viewerPhotos.value.findIndex(photo => photo.id === item.id) }
+function openPhoto(item: MediaItem) {
+	if (review.enabled.value && item.mimeType.startsWith('image/')) {
+		viewerIndex.value = null
+		void review.openImage(item)
+	} else viewerIndex.value = viewerPhotos.value.findIndex(photo => photo.id === item.id)
+}
 const visibility = useClientVisibility(() => props.gallery.id)
 const { feedback, loadFeedback } = useOwnerMediaFeedback(() => props.gallery.id)
+const review = useOwnerCommentReview(toRef(props, 'gallery'), items, fileId => {
+	void loadFeedback([fileId], false, true)
+})
 const total = ref(0)
 const path = ref('')
 const search = ref('')
@@ -524,6 +534,19 @@ onBeforeUnmount(() => {
 				</article>
 			</template>
 		</VirtualMediaGrid>
+		<OwnerCommentLightbox v-if="review.activeIndex.value !== null"
+			:gallery="gallery"
+			:items="review.images.value"
+			:initial-index="review.activeIndex.value"
+			:state="review.state.value"
+			:loading="review.loading.value"
+			:error="review.error.value"
+			:has-more="review.hasMore.value"
+			:set-thread-resolved="review.setThreadResolved"
+			@retry="review.retry"
+			@load-more="review.loadMore"
+			@active-change="review.openImage"
+			@close="review.close" />
 		<OwnerPhotoViewer v-model:index="viewerIndex" :gallery-id="gallery.id" :photos="viewerPhotos" />
 		<div v-if="loadingMore" class="workspace-status workspace-status--more" role="status">
 			<NcLoadingIcon :size="20" /> {{ t('proofing_gallery', 'Loading files…') }}

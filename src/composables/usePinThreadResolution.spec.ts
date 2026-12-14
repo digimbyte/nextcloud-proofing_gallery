@@ -1,11 +1,23 @@
 import { ref } from 'vue'
 import { describe, expect, it, vi } from 'vitest'
 import type { CollaborationState, MediaItem } from '../publicTypes.ts'
-import { usePinThreadResolution } from './usePinThreadResolution.ts'
+import { useLightboxPinThreadResolution, usePinThreadResolution } from './usePinThreadResolution.ts'
+import { createDefaultGallerySettings } from '../domain/gallerySettings.ts'
 
 vi.mock('@nextcloud/l10n', () => ({ t: (_app: string, text: string) => text }))
 
 describe('pin conversation lifecycle', () => {
+	it('uses the owner transport without invoking a public collaboration mutation', async () => {
+		const settings = createDefaultGallerySettings()
+		settings.mode = 'collaboration'
+		const setThreadResolved = vi.fn(async () => true), mutate = vi.fn(async () => false)
+		const thread = ref({ id: 12, threadId: 10, canResolve: true, resolvedAt: null } as CollaborationState['comments'][number])
+		const transport = { settings, collaboration: { policy: { features: { annotations: true } } } as CollaborationState, setThreadResolved, mutate }
+		const resolution = useLightboxPinThreadResolution(ref({ id: 7 } as MediaItem), thread, transport)
+		await resolution.toggle()
+		expect(setThreadResolved).toHaveBeenCalledExactlyOnceWith(7, 10, true)
+		expect(mutate).not.toHaveBeenCalled()
+	})
 	function fixture() {
 		const thread = ref({ id: 12, threadId: 10, canResolve: true, resolvedAt: null } as CollaborationState['comments'][number])
 		const setResolved = vi.fn(async () => true)

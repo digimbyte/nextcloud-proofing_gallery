@@ -230,3 +230,13 @@ same root, and a reply target is authorized before its resolution is observed.
 Resolved threads preserve messages, coordinates, numbers and review decisions.
 Studio actions extend the existing Client comments page; its pagination and
 photo grouping remain unchanged.
+
+The Studio's collaboration image lightbox reuses the public viewer with an
+owner-only comment projection and authenticated preview URLs. Its general
+feedback and pin messages are read-only; Resolve/Restore uses the authenticated
+management route. The comment read validates current media containment and
+effective comments/annotation policy before returning data. Image-scoped cursors
+page the history in bounded groups of 100 messages, including deleted pin roots.
+Failed reads remain retryable without replacing loaded messages. It does not record
+read receipts or load badge summaries. Presentation and video previews retain
+the existing Studio viewer.

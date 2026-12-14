@@ -1,4 +1,5 @@
 import type { PublicShareRecovery } from '../domain/publicShareRecovery.ts'
+import type { CollaborationState } from '../publicTypes.ts'
 import axios from '@nextcloud/axios'
 import { generateOcsUrl, generateUrl } from '@nextcloud/router'
 import { versionedPreviewUrl } from '../domain/mediaPreviewUrl.ts'
@@ -443,6 +444,13 @@ export async function fetchOwnerComments(id: number, cursor: string | null = nul
 
 export async function setOwnerPinResolution(galleryId: number, fileId: number, threadId: number, resolved: boolean): Promise<{ threadId: number; resolvedAt: number | null }> {
 	const { data } = await axios.put<{ threadId: number; resolvedAt: number | null }>(`${galleriesUrl}/${galleryId}/media/${fileId}/threads/${threadId}/resolution`, { resolved })
+	return data
+}
+
+export type OwnerImageComments = CollaborationState & { nextCursor: string | null }
+
+export async function fetchOwnerImageComments(galleryId: number, fileId: number, cursor?: string): Promise<OwnerImageComments> {
+	const { data } = await axios.get<OwnerImageComments>(generateOcsUrl('/apps/proofing_gallery/api/v1/galleries/{id}/media/{fileId}/comments', { id: galleryId, fileId }), { params: { cursor } })
 	return data
 }
 

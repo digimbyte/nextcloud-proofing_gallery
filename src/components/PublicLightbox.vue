@@ -30,6 +30,7 @@ import PublicLightboxComments from './PublicLightboxComments.vue'
 import PublicLightboxDecisions from './PublicLightboxDecisions.vue'
 import PublicLightboxFilmstrip from './PublicLightboxFilmstrip.vue'
 import PublicLightboxFeedbackTabs from './PublicLightboxFeedbackTabs.vue'
+import PublicLightboxFeedbackStatus from './PublicLightboxFeedbackStatus.vue'
 import PublicLightboxGeneralFeedback from './PublicLightboxGeneralFeedback.vue'
 import PublicLightboxHeader from './PublicLightboxHeader.vue'
 import PublicLightboxMetadata from './PublicLightboxMetadata.vue'
@@ -41,6 +42,11 @@ import type { PublicLightboxSelection } from '../composables/usePublicLightboxDe
 import type { PublicLightboxPaging } from '../composables/usePublicLightboxNavigation.ts'
 
 const props = defineProps<{
+	readOnly?: boolean
+	feedbackLoading?: boolean
+	feedbackError?: boolean
+	feedbackMore?: boolean
+	setThreadResolved?(fileId: number, threadId: number, resolved: boolean): Promise<boolean>
 	mediaItems: MediaItem[]
 	paging?: PublicLightboxPaging
 	initialIndex: number
@@ -57,7 +63,7 @@ const props = defineProps<{
 	pageOverlayOpen?: boolean
 	selection?: PublicLightboxSelection
 }>()
-const emit = defineEmits<{ close: []; 'active-change': [item: MediaItem]; 'toggle-select': [item: MediaItem] }>()
+const emit = defineEmits<{ close: []; 'active-change': [item: MediaItem]; 'toggle-select': [item: MediaItem]; 'retry-feedback': []; 'load-feedback': [] }>()
 
 const activeIndex = ref(props.initialIndex)
 const activeItem = computed(() => props.mediaItems[activeIndex.value] ?? null)
@@ -206,7 +212,7 @@ const feedbackPanelLayout = computed(() => annotationThreadPanelLayout({
 	filmstripSide: filmstripPlacement.value === 'side',
 	filmstripBottom: filmstripPlacement.value === 'bottom',
 }))
-const feedbackPanelClass = computed(() => `proofing-public-overlay lightbox-sheet lightbox-feedback-sheet lightbox-feedback-sheet--${feedbackPanelLayout.value.placement}`)
+const feedbackPanelClass = computed(() => `proofing-public-overlay lightbox-sheet lightbox-feedback-sheet lightbox-feedback-sheet--${feedbackPanelLayout.value.placement}${props.readOnly ? ' owner-comment-overlay' : ''}`)
 const feedbackPanelStyle = computed(() => ({
 	'--feedback-panel-left': `${feedbackPanelLayout.value.modalLeft}px`,
 	'--feedback-panel-top': `${feedbackPanelLayout.value.modalTop + viewportTop.value}px`,
@@ -552,7 +558,7 @@ function onKeydown(event: KeyboardEvent) {
 							: t('proofing_gallery', 'Feedback') }}
 					</IonTitle>
 					<IonButtons slot="end">
-						<IonButton v-if="threadResolution.canResolve.value" :disabled="threadResolution.pending.value" @click="threadResolution.toggle">
+						<IonButton v-if="threadResolution.canResolve.value" :disabled="threadResolution.pending.value || feedbackLoading || feedbackError" @click="threadResolution.toggle">
 							{{ threadResolution.resolved.value ? t('proofing_gallery', 'Restore') : t('proofing_gallery', 'Resolve') }}
 						</IonButton>
 						<IonButton v-if="!selectedAnnotationComment && decisionBindings.canLike"
@@ -570,13 +576,14 @@ function onKeydown(event: KeyboardEvent) {
 				</IonToolbar>
 			</IonHeader>
 			<IonContent class="lightbox-feedback">
-				<div class="lightbox-feedback__body ion-padding">
+				<div class="lightbox-feedback__body ion-padding" :tabindex="readOnly ? 0 : undefined">
 					<p v-if="!selectedAnnotationComment" class="lightbox-sheet__filename lightbox-sheet__filename--feedback">
 						{{ settings.presentation.showFilenames ? activeItem.name : t('proofing_gallery', 'Photo {position} of {count}', { position: displayPosition, count: displayCount ?? '…' }) }}
 					</p>
-					<PublicLightboxFeedbackTabs v-if="!selectedAnnotationComment"
+					<PublicLightboxFeedbackTabs v-if="!selectedAnnotationComment && (collaboration || (!feedbackLoading && !feedbackError))"
 						v-model="feedbackTab"
 						:can-annotate="canAnnotate"
+						:read-only="readOnly"
 						:comments="activeComments"
 						:annotation-numbers="annotationNumbers"
 						:editing-comment-id="editingCommentId"
@@ -595,6 +602,7 @@ function onKeydown(event: KeyboardEvent) {
 								:settings="settings"
 								:collaboration="collaboration"
 								:active-guest-rating="activeGuestRating"
+								:read-only="readOnly"
 								:comments="generalComments"
 								:annotation-numbers="annotationNumbers"
 								:editing-comment-id="editingCommentId"
@@ -613,13 +621,18 @@ function onKeydown(event: KeyboardEvent) {
 						:comments="visibleComments"
 						:annotation-numbers="annotationNumbers"
 						:selected-comment-id="selectedCommentId"
-						:read-only="threadResolution.resolved.value"
+						:read-only="readOnly || threadResolution.resolved.value"
 						:editing-comment-id="editingCommentId"
 						@edit="editComment"
 						@save="saveEditedComment"
 						@update:editing-comment-body="editingCommentBody = $event"
 						@cancel-edit="editingCommentId = null"
 						@delete="mutate(`comments/${$event}`, 'DELETE')" />
+					<PublicLightboxFeedbackStatus :loading="feedbackLoading"
+						:error="feedbackError"
+						:more="feedbackMore"
+						@retry="emit('retry-feedback')"
+						@more="emit('load-feedback')" />
 				</div>
 			</IonContent>
 			<p v-if="selectedAnnotationComment && threadResolution.resolved.value" class="conversation-status" role="status">
@@ -628,7 +641,7 @@ function onKeydown(event: KeyboardEvent) {
 			<p v-if="threadResolution.error.value" class="conversation-status" role="alert">
 				{{ threadResolution.error.value }}
 			</p>
-			<form v-if="selectedAnnotationComment && !threadResolution.resolved.value && settings.review?.comments !== false" class="annotation-reply-form" @submit.prevent="addAnnotationReply">
+			<form v-if="!readOnly && selectedAnnotationComment && !threadResolution.resolved.value && settings.review?.comments !== false" class="annotation-reply-form" @submit.prevent="addAnnotationReply">
 				<textarea v-model="annotationReplyBody"
 					name="annotationReply"
 					required
